@@ -2889,11 +2889,15 @@ body.dragging #content::after {
   -webkit-mask-image: linear-gradient(180deg, transparent 0%, #000 2%, #000 98%, transparent 100%);
   mask-image: linear-gradient(180deg, transparent 0%, #000 2%, #000 98%, transparent 100%);
 }
-/* 1.0.37：首尾 spacer 撤掉。
-   原来上下各留 45%，为的是「第一行和最后一行也能滚到容器正中」——
-   代价是刚开始播放时上方空一大片、快播完时最后几句被一直往上拉。
-   现在留零，滚动位置由 scrollTo 自己 clamp 到 [0, 最大可滚]：
-   第一句贴顶、最后一句贴底，中间段照样能把当前行居中对齐。 */
+/* 首尾 spacer：让第一行和最后一行也能往里靠一点，不贴死容器边缘。
+   45% 上方空太多、0% 又贴顶贴底，取 30% 折中。（1.0.37 调整） */
+.pf-lyrics::before,
+.pf-lyrics::after {
+  content: '';
+  display: block;
+  height: 30%;
+  flex-shrink: 0;
+}
 .pf-lyrics::-webkit-scrollbar { display: none; }
 /* ---------- 多列歌词（原文 / 翻译 / 音译并排） ----------
    实现要点：用 CSS Grid 让「一行歌词 = 一个 grid row」，各列共用同一行高，
@@ -3018,6 +3022,11 @@ body.dragging #content::after {
   text-shadow: none;
   transform: none;
   transition: color 0.3s ease;
+}
+/* 翻译开启后每行多出一行小字，行与行会显得黏在一起，上下内边距单独放宽一档 */
+.pf-lyrics.has-trans .pf-lyric-line {
+  padding-top: calc(clamp(5px, 1.15vh, 11px) * var(--lyric-spacing, 1));
+  padding-bottom: calc(clamp(5px, 1.15vh, 11px) * var(--lyric-spacing, 1));
 }
 .pf-lyric-line:hover .pf-lyric-trans { color: rgba(255,255,255,0.62); }
 .pf-lyric-line.active .pf-lyric-trans {

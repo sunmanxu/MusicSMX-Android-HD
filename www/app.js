@@ -6522,6 +6522,7 @@ function renderPFLyrics(lines) {
     // 无歌词时，降低背景透明度（更暗、更模糊）
     if (playerFull) playerFull.classList.add('no-lyrics');
     container.classList.remove('multi-col');
+    container.classList.remove('has-trans');
     container.style.removeProperty('--lyric-cols');
     container.dataset.renderKey = '';
     pf.lyrics = [];
@@ -6559,6 +6560,8 @@ function renderPFLyrics(lines) {
 function renderPFLyricsSingle(container, lines, mode, showTrans) {
   container.classList.remove('multi-col');
   container.style.removeProperty('--lyric-cols');
+  // 翻译在时行内多挂一行小字，CSS 要靠这个 class 把行距放宽一档
+  container.classList.toggle('has-trans', !!showTrans);
   const tlOf = (line) => (showTrans && line && line.ttext ? String(line.ttext).trim() : '');
   const key = 'single:' + mode + (showTrans ? ':trans' : '');
   const existing = container.querySelectorAll('.pf-lyric-line');
