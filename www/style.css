@@ -3029,8 +3029,10 @@ body.dragging #content::after {
   padding-bottom: calc(clamp(5px, 1.15vh, 11px) * var(--lyric-spacing, 1));
 }
 .pf-lyric-line:hover .pf-lyric-trans { color: rgba(255,255,255,0.62); }
+/* 1.0.38：唱到这一句时，只提亮原文，译文保持和其它行一样的暗度 ——
+   中文小字跟着一起变白会抢戏，看起来像"整块都在高亮"。 */
 .pf-lyric-line.active .pf-lyric-trans {
-  color: rgba(255,255,255,0.84);
+  color: rgba(255,255,255,0.46);
   text-shadow: none;
 }
 
