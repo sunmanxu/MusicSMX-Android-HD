@@ -1271,6 +1271,31 @@ function computeView() {
       });
     }
   }
+  // 搜索：按相关度重排。原来的实现只做 includes 过滤、顺序完全跟着曲库走，
+  // 打 "Au" 时 "Audio" 会混在一堆歌手/专辑里带 au 的歌中间。这里定档：
+  // 标题全等 > 标题开头 > 标题里某个词的开头 > 标题包含 > 歌手 > 专辑，同档标题短的靠前。
+  if (kw) {
+    const startsAtWord = (s) => s.split(/[\s\-_/(（\[【·,.]+/).some((w) => w && w.indexOf(kw) === 0);
+    const scoreOf = (t) => {
+      const ti = (t.title || '').toLowerCase();
+      const ar = (t.artist || '').toLowerCase();
+      const al = (t.album || '').toLowerCase();
+      let s;
+      if (ti === kw) s = 1000;
+      else if (ti.indexOf(kw) === 0) s = 900;
+      else if (startsAtWord(ti)) s = 780;
+      else if (ti.indexOf(kw) >= 0) s = 600;
+      else if (ar === kw) s = 480;
+      else if (ar.indexOf(kw) === 0) s = 450;
+      else if (startsAtWord(ar)) s = 420;
+      else if (ar.indexOf(kw) >= 0) s = 380;
+      else if (al.indexOf(kw) === 0) s = 300;
+      else s = 240;
+      // 同一档里标题越短越像"就是它"，《Audio》要压过《Audio (Extended Mix)》
+      return s - Math.min(60, ti.length * 0.5);
+    };
+    list = list.map((t) => [t, scoreOf(t)]).sort((a, b) => b[1] - a[1]).map((x) => x[0]);
+  }
   // 歌手/专辑筛选追加网络歌曲（灰色行，排本地后面；搜索关键字同样过滤它们）
   if ((S.filterField === 'artist' || S.filterField === 'album')
     && onlineExtrasField === S.filterField && onlineExtrasValue === S.filterValue && onlineExtras.length) {
@@ -4320,7 +4345,7 @@ async function fetchAndApplyCover(track, silent = false) {
   S.fetchingCover.add(track.path);
   const request = (async () => {
     // 检查本地缓存文件
-    const coverKey = `${track.artist} - ${track.title}`.toLowerCase().replace(/[\\/:*?"<>|]/g, '_').trim();
+    const coverKey = `${track.artist} - ${track.title}`.toLowerCase().replace(/[\\/:*?"<>|]/g, '_').trim().slice(0, 120);
     if (S.localCoverFiles.has(coverKey) && window.mb && window.mb.readCoverFile) {
       try {
         const res = await window.mb.readCoverFile(S.localCoverFiles.get(coverKey));
@@ -4580,7 +4605,7 @@ async function fetchAndApplyLyricsCore(track, silent = false) {
     return true;
   }
   // 检查本地缓存文件
-  const lyricsKey = `${track.artist} - ${track.title}`.toLowerCase().replace(/[\\/:*?"<>|]/g, '_').trim();
+  const lyricsKey = `${track.artist} - ${track.title}`.toLowerCase().replace(/[\\/:*?"<>|]/g, '_').trim().slice(0, 120);
   if (S.localLyricsFiles.has(lyricsKey) && window.mb && window.mb.readLyricsFile) {
     try {
       const res = await window.mb.readLyricsFile(S.localLyricsFiles.get(lyricsKey));
@@ -8026,7 +8051,7 @@ function syncLyricOffsetToCache() {
   try {
     const t = S.tracks[S.current];
     if (!t || !window.mb || typeof mb.saveLyricOffset !== 'function') return;
-    const lyricsKey = `${t.artist} - ${t.title}`.toLowerCase().replace(/[\\/:*?"<>|]/g, '_').trim();
+    const lyricsKey = `${t.artist} - ${t.title}`.toLowerCase().replace(/[\\/:*?"<>|]/g, '_').trim().slice(0, 120);
     if (!S.localLyricsFiles.has(lyricsKey)) return;
     mb.saveLyricOffset({ saveDir: S.settings.cachePath || '', artist: t.artist, title: t.title, offset: lyricOffsetSec() });
   } catch (e) { /* ignore */ }
@@ -8791,7 +8816,7 @@ document.querySelectorAll('#context-menu .ctx-item').forEach(item => {
       case 'clear-refetch':
         // 清除海报歌词并重新获取
         (async () => {
-          const coverKey = `${track.artist} - ${track.title}`.toLowerCase().replace(/[\\/:*?"<>|]/g, '_').trim();
+          const coverKey = `${track.artist} - ${track.title}`.toLowerCase().replace(/[\\/:*?"<>|]/g, '_').trim().slice(0, 120);
           const lyricsKey = coverKey;
           // 1. 清除内存缓存
           S.coverCache.delete(track.path);

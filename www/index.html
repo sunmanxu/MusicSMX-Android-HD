@@ -70,8 +70,8 @@
           <div class="batch-item" data-action="batch-download">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><polyline points="7 10 12 15 17 10" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><line x1="12" y1="15" x2="12" y2="3" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
             <div>
-              <div class="batch-title">缓存封面歌词</div>
-              <div class="batch-desc">把每首歌的封面和歌词存到本地，已有的自动跳过</div>
+              <div class="batch-title">下载歌词和封面</div>
+              <div class="batch-desc">按现有歌曲信息去抓，存到本地，已有的自动跳过</div>
             </div>
           </div>
           <div class="batch-item" data-action="mb-eq">
@@ -1408,14 +1408,15 @@
          左右重新各 2 个，并且不用再补隐形占位。加按钮请成对加。 -->
     <div class="pf-controls">
       <div class="pf-center">
-        <button class="pf-ctl" id="pf-mode" title="播放模式"></button>
-        <!-- 歌词调速胶囊：贴在「上一首」左边，− 延后 / + 提前，点数值归零（每首单独记忆）。
-             宽度按「两个按钮 + 一个间距」算，左边才跟右边四颗按钮等宽，播放键仍落正中。 -->
+        <!-- 歌词调速胶囊：放在「播放模式/随机」左边，随机键回到原来的位置（左起第一颗）。
+             − 延后 / + 提前，点数值归零（每首单独记忆）。宽度按「两个按钮 + 一个间距」算，
+             左边才跟右边三个按钮等宽，播放键仍落正中（差值由 .pf-lo-balance 补）。 -->
         <div class="lyric-offset pf-lo-capsule" title="本首歌词同步微调：+ 提前，− 延后，点数值归零">
           <button class="lo-btn" data-lo="-1" title="歌词延后 0.1 秒">−</button>
           <span class="lo-val" data-lo-val title="点击归零">0.0s</span>
           <button class="lo-btn" data-lo="1" title="歌词提前 0.1 秒">+</button>
         </div>
+        <button class="pf-ctl" id="pf-mode" title="播放模式"></button>
         <button class="pf-ctl" id="pf-prev" title="上一首">
           <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor">
             <path d="M6 5h2v14H6zM20 5v14L9.5 12z"/>

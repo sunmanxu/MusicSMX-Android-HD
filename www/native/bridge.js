@@ -3150,11 +3150,17 @@
   let toolboxMergeTries = 0;
   function installToolboxMerge() {
     try {
-      // ① 菜单项：删掉「批量下载」，把「自动修复」改成合并后的说明
+      // ① 菜单项：保留「缓存封面歌词」当独立入口（1.0.40 用户要能单独批量下歌词，
+      //    不必连带联网改歌曲信息），「自动修复」改成合并后的说明
       const menu = document.getElementById('batch-menu');
       if (menu) {
         const bd = menu.querySelector('.batch-item[data-action="batch-download"]');
-        if (bd && bd.parentNode) bd.parentNode.removeChild(bd);
+        if (bd) {
+          const t = bd.querySelector('.batch-title');
+          const d = bd.querySelector('.batch-desc');
+          if (t) t.textContent = '下载歌词和封面';
+          if (d) d.textContent = '按现有歌曲信息去抓，存到本地，已有的自动跳过';
+        }
         const af = menu.querySelector('.batch-item[data-action="auto-fix"]');
         if (af) {
           const t = af.querySelector('.batch-title');
@@ -3163,12 +3169,16 @@
           if (d) d.textContent = '先联网改正歌曲信息，再把封面和歌词存到本地';
         }
       }
-      // ② 确认弹窗钩子：记住「自动修复」到底点没点确定；「批量下载」的确认直接放过
+      // ② 确认弹窗钩子：记住「自动修复」到底点没点确定；「批量下载」的确认照常走，
+      //    只有从「修复并缓存」接过来的那一遍才不重复问
       if (typeof window.showConfirm === 'function' && !window.__mbConfirmHooked) {
         const oc = window.showConfirm;
         window.showConfirm = function (title, text) {
           const ti = String(title || '');
-          if (ti.indexOf('批量下载') >= 0) return Promise.resolve(true);
+          if (ti.indexOf('批量下载') >= 0) {
+            if (window.__mbAutoFixConfirmed) return Promise.resolve(true);
+            return oc.apply(this, arguments);
+          }
           const p = oc.apply(this, arguments);
           if (ti.indexOf('自动修复') >= 0) {
             return Promise.resolve(p).then(function (v) {
