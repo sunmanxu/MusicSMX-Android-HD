@@ -5958,7 +5958,7 @@ function openPlayerFull() {
   $('player-full').hidden = false;
   document.body.style.overflow = 'hidden';
   // 初始化歌词行间距（按「真正有内容的列数」选单/双间距）
-  applyLyricSpacing(pfVisibleModes().length);
+  applyLyricSpacing(pfColumnCount());
   // 同步滑块值
   $('pf-spacing-single').value = pf.spacingSingle;
   $('pf-spacing-single-val').textContent = pf.spacingSingle.toFixed(1);
@@ -6698,6 +6698,10 @@ function pfHasModeContent(mode) {
 function pfSpacingFor(cols) {
   return cols <= 1 ? pf.spacingSingle : pf.spacingDouble;
 }
+// 真正并排的列数。翻译/音译 1.0.37 起都是挂在原文下方的小字，永远只有一列；
+// 以前这里写成 pfVisibleModes().length，开了翻译就变成 2，行距被切到「双」那一档，
+// 于是在底栏点行间距胶囊看不到任何反应（调的是单行距）。
+function pfColumnCount() { return 1; }
 function applyLyricSpacing(cols) {
   document.documentElement.style.setProperty('--lyric-spacing', pfSpacingFor(cols));
   syncSpacingCapsule();
@@ -6719,7 +6723,7 @@ function syncSpacingCapsule() {
 function setSpacingSingle(v) {
   v = Math.round(Math.max(LS_MIN, Math.min(LS_MAX, v)) * 100) / 100;
   pf.spacingSingle = v;
-  applyLyricSpacing(pfVisibleModes().length);
+  applyLyricSpacing(pfColumnCount());
   const sl = $('pf-spacing-single');
   if (sl) sl.value = v;
   const sv = $('pf-spacing-single-val');
@@ -6940,7 +6944,7 @@ function pfVsliderFillSync() {
 }
 function applySpacing() {
   // 同样按实际列数取值：歌没有翻译时，只有「单」这一档有意义
-  applyLyricSpacing(pfVisibleModes().length);
+  applyLyricSpacing(pfColumnCount());
   // 间距变化会让所有行重新排版，行高由 Grid 自动重算，这里只需把当前行重新居中
   if (!pf.open) return;
   clearTimeout(pfSpacingTimer);
