@@ -1430,3 +1430,29 @@ textarea {
     font-size: calc(clamp(18px, calc(0.72vw + 1.16svh), 40px) * var(--lyric-scale, 1));
   }
 }
+
+/* =========================================================
+   40) 1.0.39：触屏没有 hover —— 歌词行的「划过去就亮」会粘住
+   - 真机现象：按住歌词上下拖动滚屏，手指划过的行被点亮，
+     松手后那点亮不消失（用户反馈「松手高亮需要消失，目前会保留」）。
+   - 根因：WebView 里 touch 会把 :hover 打到触摸起点元素上，并一直保持
+     到下一次点击别处 —— 桌面版 style.css:3004 / 3031 那两条 hover 提亮
+     在触屏上就成了「粘住的选中态」，跟滚动没有任何关系。
+   - 改法：只在触屏（hover: none）下把这两条 hover 提亮退回基色。
+     用 :not(.active) 把当前播放行摘出去，别把真正的激活高亮一起压暗。
+   ========================================================= */
+@media (hover: none) {
+  #player-full .pf-lyric-line:not(.active):hover {
+    color: rgba(255, 255, 255, 0.34);
+  }
+  #player-full .pf-lyric-line:hover .pf-lyric-trans {
+    color: rgba(255, 255, 255, 0.46);
+  }
+  /* 拖动/长按时不弹系统选区与高亮底色 */
+  #player-full .pf-lyric-line {
+    -webkit-tap-highlight-color: transparent;
+    -webkit-touch-callout: none;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+}
