@@ -1595,13 +1595,22 @@ textarea {
   border-radius: 1px;
 }
 
-.pf-ctl.pf-trans-ctl { color: rgba(255, 255, 255, 0.8); }
+/* 「译」的亮度跟随机播放键对齐（随机用 --text-dim ≈ 白 55%）：常态把整体压到
+   0.62（0.8 × 0.62 ≈ 0.5 观感，和随机那颗一样淡），开着翻译才满亮到 0.8 白 ——
+   和上一首/下一首同一档，不再是一根纯白亮字挂在控制栏里。 */
+.pf-ctl.pf-trans-ctl { color: rgba(255, 255, 255, 0.8); opacity: 0.45; }
 .pf-ctl.pf-trans-ctl.active,
 .pf-ctl.pf-trans-ctl.active:hover {
-  color: #fff;
+  color: rgba(255, 255, 255, 0.8);
+  opacity: 0.72;
   text-shadow: none;
 }
-.pf-ctl.pf-trans-ctl.no-lyrics { opacity: 0.4; }
+/* 触摸屏上 :hover 会粘住：手指点完译键后别停在高亮档 */
+@media (hover: none), (pointer: coarse) {
+  .pf-ctl.pf-trans-ctl:hover { opacity: 0.45; }
+  .pf-ctl.pf-trans-ctl.active:hover { opacity: 0.72; }
+}
+.pf-ctl.pf-trans-ctl.no-lyrics { opacity: 0.32; }
 
 /* 胶囊宽度 = 两个按钮 + 一个间距。它在左边顶掉了一个按钮位，右侧就用
    .pf-lo-balance 补上多出来的那点宽度，播放键仍在窗口正中。
@@ -1631,7 +1640,12 @@ textarea {
 @media (hover: hover) and (pointer: fine) {
   .pf-lo-capsule:hover { opacity: 1; background: rgba(255, 255, 255, 0.1); }
 }
-.pf-lo-capsule:active { opacity: 1; background: rgba(255, 255, 255, 0.1); }
+/* 点胶囊时整颗不要再闪：只有被按的那颗小按钮（− / + / 数值）微微亮一点 */
+.pf-lo-capsule .lo-btn:active,
+.pf-lo-capsule .lo-val:active {
+  background: rgba(255, 255, 255, 0.1);
+  color: rgba(255, 255, 255, 0.95);
+}
 .pf-lo-capsule .lo-btn {
   width: 34px;
   height: 26px;
