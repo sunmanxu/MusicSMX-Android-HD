@@ -2777,10 +2777,6 @@ body.dragging #content::after {
   pointer-events: auto;
 }
 .pf-lyrics-toolbar { gap: 14px; }
-.pf-lyrics-modes {
-  display: flex;
-  gap: 6px;
-}
 
 /* 歌词同步微调（− 0.0s +）：全屏工具栏与歌词面板共用 */
 .lyric-offset {
@@ -2845,70 +2841,39 @@ body.dragging #content::after {
   letter-spacing: -0.02em;
   color: rgba(255, 255, 255, 0.66);
 }
-.pf-lyrics-mode {
-  padding: 4px 12px;
+/* 1.0.37：原文 / 翻译 / 逐字 三个开关收成一个「译」小键。
+   默认只显示原文（+逐字点亮），翻译按需叠加，小方键不抢歌词的视觉重量。 */
+.pf-lyrics-trans {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 30px;
+  height: 26px;
+  padding: 0 8px;
   background: rgba(255,255,255,0.08);
   border: 1px solid transparent;
+  border-radius: 7px;
   color: rgba(255,255,255,0.62);
-  font-size: clamp(12px, 1.05vh, 16px);
+  font-size: clamp(12px, 1.1vh, 15px);
+  font-weight: 600;
+  line-height: 1;
   cursor: pointer;
-  border-radius: 6px;
   transition: all 0.15s;
-  font-weight: 500;
 }
-.pf-lyrics-mode:hover {
-  color: rgba(255,255,255,0.8);
-  background: rgba(255,255,255,0.15);
+.pf-lyrics-trans:hover {
+  color: rgba(255,255,255,0.9);
+  background: rgba(255,255,255,0.16);
 }
-.pf-lyrics-mode.active {
+.pf-lyrics-trans.active {
   color: #fff;
   background: color-mix(in srgb, var(--accent) 30%, transparent);
   border-color: color-mix(in srgb, var(--accent) 60%, transparent);
 }
-/* 逐字 / 整行 开关：和「原文/翻译」放一排，但用左侧小圆点区分它是"模式开关"而非"列开关" */
-.pf-lyrics-word {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 4px 12px;
-  margin-left: 2px;
-  background: rgba(255,255,255,0.05);
-  border: 1px dashed rgba(255,255,255,0.18);
-  border-radius: 6px;
-  color: rgba(255,255,255,0.55);
-  font-size: clamp(12px, 1.05vh, 16px);
-  font-weight: 500;
-  cursor: pointer;
-  transition: all 0.15s;
-}
-.pf-lyrics-word:hover {
-  color: rgba(255,255,255,0.85);
-  background: rgba(255,255,255,0.12);
-  border-color: rgba(255,255,255,0.3);
-}
-.pf-lyrics-word .pf-word-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: rgba(255,255,255,0.3);
-  flex-shrink: 0;
-  transition: background 0.15s, box-shadow 0.15s;
-}
-.pf-lyrics-word.on {
-  color: #fff;
-  background: color-mix(in srgb, var(--accent) 22%, transparent);
-  border-style: solid;
-  border-color: color-mix(in srgb, var(--accent) 55%, transparent);
-}
-.pf-lyrics-word.on .pf-word-dot {
-  background: var(--accent);
-  box-shadow: 0 0 6px color-mix(in srgb, var(--accent) 80%, transparent);
-}
 /* 本首没有翻译：只把按钮压暗，不再画红斜线（斜线压在字上像渲染坏了，
    点击时会有「本首暂无翻译歌词」的提示说明原因） */
-.pf-lyrics-mode.no-lyrics {
-  opacity: 0.72;
-  color: rgba(255,255,255,0.45);
+.pf-lyrics-trans.no-lyrics {
+  opacity: 0.6;
+  color: rgba(255,255,255,0.4);
 }
 .pf-lyrics {
   flex: 1;

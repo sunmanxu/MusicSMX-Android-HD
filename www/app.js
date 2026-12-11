@@ -309,7 +309,7 @@ const S = {
     saveCover: true,
     saveLyrics: true,
     cachePath: '',
-    wordLyrics: false,  // 逐字歌词（卡拉OK填充）：默认关，整行一起点亮
+    wordLyrics: true,  // 逐字歌词（卡拉OK填充）：1.0.37 起默认开（播放页的逐字开关已撤掉）
     lyricScale: 1,      // 全屏歌词字号倍率
     // 歌词同步微调（秒，正数=歌词提前显示）。lyricOffset 只代表"当前这首"的实时值，
     // 真正持久化的是下面的 lyricOffsets[path]，切歌时按歌曲路径各自取值 —— 每首歌单独记住自己的调速。
@@ -813,14 +813,8 @@ $('btn-queue').addEventListener('click', (e) => {
   e.stopPropagation();
   toggleQueuePanel();
 });
-// 全屏播放页的队列按钮（抽屉 z-index 已提到 1100，所以能盖在全屏页之上）
-const pfQueueBtn = $('pf-queue');
-if (pfQueueBtn) {
-  pfQueueBtn.addEventListener('click', (e) => {
-    e.stopPropagation();
-    toggleQueuePanel();
-  });
-}
+// 1.0.37：播放页那个「播放列表」按钮已删除（主界面底栏的 #btn-queue 保留，那是看
+// 当前播放顺序的唯一入口）。这里原本给 #pf-queue 挂的监听一并移除，避免空引用。
 $('btn-queue-close').addEventListener('click', () => toggleQueuePanel(false));
 $('btn-queue-clear').addEventListener('click', async () => {
   if (S.queue.length === 0) { toast('「接下来播放」已经是空的'); return; }
@@ -6632,16 +6626,15 @@ function renderPFLyricsColumns(container, lines, modes) {
   fadeRebuild(container); // 切歌重建后淡入，别断崖式跳出
 }
 
-// 更新翻译/音译按钮的斜线状态（整首没有翻译时按钮加斜线）
+// 更新「译」按钮的状态（整首没有翻译时置灰 + 加斜线）
 function updatePFLyricModeButtons(lines) {
+  const btn = $('pf-trans-toggle');
+  if (!btn) return;
   const hasTrans = lines.some(line => line.ttext && line.ttext.trim());
-  document.querySelectorAll('.pf-lyrics-mode').forEach(btn => {
-    const mode = btn.dataset.mode;
-    if (mode === 'trans') {
-      btn.classList.toggle('no-lyrics', !hasTrans);
-      btn.title = hasTrans ? '翻译' : '翻译（本首暂无翻译歌词）';
-    }
-  });
+  btn.classList.toggle('no-lyrics', !hasTrans);
+  btn.title = hasTrans
+    ? (pf.lyricModes.includes('trans') ? '隐藏翻译' : '显示翻译')
+    : '本首暂无翻译歌词';
 }
 
 // ---------- 可见列数：整首空白的列不算列 ----------
@@ -6669,11 +6662,15 @@ function applyLyricSpacing(cols) {
   document.documentElement.style.setProperty('--lyric-spacing', pfSpacingFor(cols));
 }
 
-// 同步模式按钮的选中态 + 行间距变量
+// 同步「译」按钮的选中态 + 行间距变量
 function syncPFLyricModeButtons() {
-  document.querySelectorAll('.pf-lyrics-mode').forEach(b => {
-    b.classList.toggle('active', pf.lyricModes.includes(b.dataset.mode));
-  });
+  const btn = $('pf-trans-toggle');
+  if (btn) {
+    const on = pf.lyricModes.includes('trans');
+    btn.classList.toggle('active', on);
+    btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    btn.title = on ? '隐藏翻译' : '显示翻译';
+  }
   applyLyricSpacing(pfVisibleModes().length);
 }
 
@@ -6777,29 +6774,15 @@ function pfFilterAndClose(field, value) {
   else { pushNav(); S.filterField = field; S.filterValue = value; renderList(); toast('已筛选' + (field === 'artist' ? '歌手：' : '专辑：') + value); }
 }
 
-// 歌词模式切换（原文 / 翻译 可同时开）
-document.querySelectorAll('.pf-lyrics-mode').forEach(btn => {
-  btn.addEventListener('click', () => {
-    const mode = btn.dataset.mode;
-    if (mode !== 'orig' && mode !== 'trans') return;   // 音译按钮已移除
-    const idx = pf.lyricModes.indexOf(mode);
-    if (idx >= 0) {
-      // 已选中，取消选中（至少保留一个）
-      if (pf.lyricModes.length > 1) {
-        pf.lyricModes.splice(idx, 1);
-      } else {
-        toast('至少保留一种歌词显示');
-        return;
-      }
-    } else {
-      // 本首这一列没有内容：只给提示，不加入选择、更不动布局
-      if (!pfHasModeContent(mode)) {
-        toast('本首暂无翻译歌词');
-        return;
-      }
-      pf.lyricModes.push(mode);
-    }
-    // 更新按钮状态 + 行间距变量（行距按实际有内容的列数算）
+// 「译」开关：默认只显示原文，点一下叠加翻译列，再点一下收回
+const pfTransBtn = $('pf-trans-toggle');
+if (pfTransBtn) {
+  pfTransBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const on = pf.lyricModes.includes('trans');
+    // 本首这一列没有内容：只给提示，不加入选择、更不动布局
+    if (!on && !pfHasModeContent('trans')) { toast('本首暂无翻译歌词'); return; }
+    pf.lyricModes = on ? ['orig'] : ['orig', 'trans'];
     syncPFLyricModeButtons();
     saveConfig();  // 记住这次选择，下次启动沿用
     // 重新渲染歌词（渲染完成后会自动定位回当前播放行）
@@ -6807,10 +6790,11 @@ document.querySelectorAll('.pf-lyrics-mode').forEach(btn => {
       renderPFLyrics(pf.lyrics);
     }
   });
-});
+}
 
-// ---------- 逐字 / 整行 一键切换 ----------
-// 摆在「原文 / 翻译」旁边，不用进设置页；选择会存进 settings.wordLyrics
+// ---------- 逐字 / 整行 ----------
+// 1.0.37：播放页的那个「逐字」开关已撤掉（默认就是逐字）。这里只留同步函数，
+// 因为设置页的「逐字点亮」勾选框还要用它；播放页按钮不存在时它直接返回。
 function syncPFWordToggle() {
   const btn = $('pf-word-toggle');
   if (!btn) return;
@@ -6818,25 +6802,6 @@ function syncPFWordToggle() {
   btn.classList.toggle('on', on);
   btn.setAttribute('aria-pressed', on ? 'true' : 'false');
   btn.title = on ? '逐字点亮（点一下改为整行点亮）' : '整行一起点亮（点一下开启逐字推进）';
-}
-const pfWordToggleBtn = $('pf-word-toggle');
-if (pfWordToggleBtn) {
-  pfWordToggleBtn.addEventListener('click', (e) => {
-    e.stopPropagation();
-    const on = !wordLyricsOn();
-    S.settings.wordLyrics = on;
-    S.settings.lyricWordOptOut = true;   // 用户手动选过，别再被默认值迁移覆盖
-    // 开启时如果这首歌词还没有逐字时间轴，就地等比切一份（不重新联网）
-    if (on) {
-      if (S.lyrics && S.lyrics.length) synthWordTimings(S.lyrics);
-      if (pf.lyrics && pf.lyrics.length) synthWordTimings(pf.lyrics);
-    }
-    syncPFWordToggle();
-    saveConfig();
-    if (pf.lyrics && pf.lyrics.length) renderPFLyrics(pf.lyrics);
-    if (S.lyrics && S.lyrics.length) renderLyricsLines();
-    toast(on ? '已开启逐字点亮' : '已改为整行点亮');
-  });
 }
 
 // ESC：先退真全屏，再退播放页（两层，避免一按就整个退出）
@@ -11952,13 +11917,17 @@ applyVolume();
         : Math.max(0, Math.min(1, Number(S.settings.uiTransparency)));
       saveConfig();
     }
-    // 一次性迁移：逐字歌词改为默认关（用户偏好整行一起点亮）。只翻一次，之后用户自己开关都算数
-    if (S.settings.wordLyrics === true && S.settings.lyricWordOptOut !== true) {
-      S.settings.wordLyrics = false;
+    // 一次性迁移（1.0.37）：逐字点亮改回默认开。
+    // 播放页的「逐字 / 原文 / 翻译」三个开关都撤了，默认就是原文 + 逐字，
+    // 所以把老配置里被 1.0.x 早期版本翻成 false 的值也拉回 true。
+    // 只翻一次（wordDefaultOnV2 作标记），之后用户在设置页关掉都算数。
+    if (S.settings.wordDefaultOnV2 !== true) {
+      S.settings.wordLyrics = true;
       S.settings.lyricWordOptOut = true;
+      S.settings.wordDefaultOnV2 = true;
       saveConfig();
     }
-    // 恢复全屏歌词显示偏好（原文/翻译/音译组合 + 行间距）
+    // 恢复全屏歌词显示偏好（原文/翻译组合 + 行间距）
     if (cfg.lyricDisplay && typeof cfg.lyricDisplay === 'object') {
       // 全屏只有「原文 / 翻译」两列（音译按钮已按需求移除），旧的 roma 偏好在这里清掉
       const savedModes = Array.isArray(cfg.lyricDisplay.modes)
@@ -11967,6 +11936,14 @@ applyVolume();
       if (savedModes.length) pf.lyricModes = savedModes;
       if (typeof cfg.lyricDisplay.spacingSingle === 'number') pf.spacingSingle = cfg.lyricDisplay.spacingSingle;
       if (typeof cfg.lyricDisplay.spacingDouble === 'number') pf.spacingDouble = cfg.lyricDisplay.spacingDouble;
+    }
+    // 一次性迁移（1.0.37）：播放页的「原文 / 翻译」列开关撤掉了，默认就是原文单列，
+    // 翻译改成按需点小「译」键。老配置里如果存着 orig+trans，这里统一压回单列，只压一次；
+    // 之后用户在「译」上的开关照常记住。
+    if (S.settings.lyricModesResetV1 !== true) {
+      pf.lyricModes = ['orig'];
+      S.settings.lyricModesResetV1 = true;
+      saveConfig();
     }
     syncPFLyricModeButtons();
     // 恢复播放队列（先只保留字符串路径，等歌曲扫描完再剔除失效项）

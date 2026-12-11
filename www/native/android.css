@@ -480,7 +480,7 @@ textarea {
   flex-shrink: 0;
   align-items: center;
 }
-.pf-lyrics-toolbar button {
+.pf-lyrics-toolbar button:not(.pf-lyrics-trans) {
   min-height: 32px;
   padding: 0 12px;
 }
@@ -833,7 +833,7 @@ textarea {
   #pf-volume.pf-volume { width: clamp(240px, 52vw, 460px) !important; }
 }
 
-/* 25.5 歌词工具栏（原文/翻译/逐字）：矮一点、圆一点，别再是方块字贴 */
+/* 25.5 歌词工具栏（1.0.37 起只剩一个「译」小键） */
 .pf-lyrics-toolbar,
 .pf-lyrics-wrap .pf-lyrics-toolbar {
   height: 40px;
@@ -841,11 +841,19 @@ textarea {
   padding: 0 6px !important;
   gap: 6px;
 }
-.pf-lyrics-toolbar button {
+.pf-lyrics-toolbar button:not(.pf-lyrics-trans) {
   min-height: 28px;
   padding: 0 11px;
   font-size: 12px;
   border-radius: 999px;
+}
+/* 1.0.37：「译」保持小方键形态，别被上面那条和 §16 那条撑成大方块/胶囊 */
+.pf-lyrics-toolbar .pf-lyrics-trans {
+  min-height: 26px;
+  height: 26px;
+  padding: 0 8px;
+  font-size: 12px;
+  border-radius: 7px;
 }
 
 /* 25.6 列表页（歌单页）去掉「歌词」按钮：功能入口整体下线，面板也不再占位 */

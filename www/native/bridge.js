@@ -1443,17 +1443,11 @@
       if (btn) { btn.style.display = 'none'; btn.setAttribute('aria-hidden', 'true'); }
     });
 
-    // 播放页中间组去掉「均衡器」后剩 6 个按钮（左 3 / 右 2），播放键就不在几何中心了。
-    // 补一个等宽的隐形占位把左右配平，播放键重新落在窗口正中（平板上一眼就能看出来歪）。
-    const pfPlay = document.getElementById('pf-play');
-    const pfCenter = pfPlay && pfPlay.parentElement;
-    if (pfCenter && !document.getElementById('mb-pf-spacer')) {
-      const spacer = document.createElement('span');
-      spacer.id = 'mb-pf-spacer';
-      spacer.setAttribute('aria-hidden', 'true');
-      spacer.style.cssText = 'display:inline-block;height:1px;visibility:hidden;';
-      pfCenter.appendChild(spacer);
-    }
+    // 1.0.37：「播放列表」键砍掉后，中间组左右重新回到各 2 个（模式/上一首 | 下一首/添加到歌单），
+    // 播放键天然居中，原来为了补均衡器空位插的那块隐形占位就不需要了 —— 留着反而把播放键顶偏。
+    // 顺手把老版本可能残留在 DOM 上的占位摘掉（热更新不会整页重载）。
+    const staleSpacer = document.getElementById('mb-pf-spacer');
+    if (staleSpacer && staleSpacer.parentElement) staleSpacer.parentElement.removeChild(staleSpacer);
 
     // 「词」按钮 + 顶部歌词条：1.0.7 整体下线（那条灰带用户觉得丑，直接去掉）。
     // 按钮也就没了用途，一起藏掉；桌面版的三档模式菜单同样永久隐藏。
