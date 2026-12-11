@@ -6006,6 +6006,8 @@ function closePlayerFull() {
     pfEl.classList.remove('fade-out');
     pfEl.classList.remove('idle');
     document.body.classList.remove('pf-idle');
+    // 静置时收起来的系统状态栏，退出播放页要还回来
+    try { if (window.__mbAutoHideBars) window.__mbAutoHideBars.set(false); } catch (e) {}
     document.body.style.overflow = '';
     // 退回首页后滚动到当前播放的歌曲
     if (S.current >= 0) {
@@ -6036,8 +6038,9 @@ function pfSleep() {
   if (!el || !pf.open) return;
   el.classList.add('idle');
   document.body.classList.add('pf-idle');
-  // 1.0.37：静置不再自动切沉浸。用户要的是「别自己跳进沉浸」，进出全交给左下角那颗
-  // 全屏键（bridge 的 #mb-pf-fs → setImmersive）。这里只留操作层淡出。
+  // 1.0.38：静置时连安卓系统状态栏一起收起来，画面只剩封面 + 歌词，干净。
+  // insets 的冻结在 bridge 的 __mbAutoHideBars 里做（不然收栏瞬间整页会上跳）。
+  try { if (window.__mbAutoHideBars) window.__mbAutoHideBars.set(true); } catch (e) {}
 }
 
 function pfWake() {
@@ -6053,8 +6056,8 @@ function pfWake() {
   if (!guarded) {
     el.classList.remove('idle');
     document.body.classList.remove('pf-idle');
-    // 1.0.37：唤醒不再顺带退出沉浸 —— 沉浸态改成完全手动（左下角全屏键 / 点歌词空白处），
-    // 碰一下屏幕就退回普通态的话，手动进去就留不住。
+    // 1.0.38：唤醒时把静置收起来的系统状态栏放回来
+    try { if (window.__mbAutoHideBars) window.__mbAutoHideBars.set(false); } catch (e) {}
   }
   clearTimeout(pfIdleTimer);
   pfIdleTimer = setTimeout(pfSleep, PF_IDLE_MS);

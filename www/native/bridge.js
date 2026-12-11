@@ -2332,7 +2332,7 @@
   const FS_SVG_OUT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg>';
   // 1.0.37：海报页被沉浸页取代之后，左下角那颗键不再是「进 / 出全屏」，
   // 而是「收起播放页」。图标换成向下的折角。
-  const FS_SVG_CLOSE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>';
+  const FS_SVG_CLOSE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>';
 
   function playerFullEl() { return document.getElementById('player-full'); }
 
@@ -2504,8 +2504,8 @@
       const btn = document.getElementById('mb-pf-fs');
       if (btn) {
         btn.classList.toggle('on', !!on);
-        // 1.0.37：这颗键已经是「收起播放页」，不再随沉浸态换图标/文案
-        btn.title = '收起播放页';
+        // 1.0.38：这颗键已经是「返回列表」，不再随沉浸态换图标/文案
+        btn.title = '返回列表';
       }
       // 连系统状态栏一起收起来才是真沉浸；失败也不影响页面内的沉浸布局
       try { nativeCall('setImmersiveBars', { on: !!on }).catch(function () {}); } catch (e) {}
@@ -2522,6 +2522,42 @@
   // 说明：为了填 View Transition 捕获期那 40ms 的封面空洞，曾经在这里塞过一张 fixed 的"封面底片"。
   // 实测三次都补不上（旧快照拍的是"元素已被提走"的合成结果，后插的 DOM 赶不上），
   // 最后改成不做共享元素、整页溶镜，这段就删了。详见 README 的「三之四」。
+
+  // 1.0.38：播放页静置（idle）时连系统状态栏一起收起来，整屏只剩封面和歌词。
+  // 收之前先把当前 insets 冻住 —— 否则 --mb-top 从 34 掉到 0，整个画面会往上跳一截，
+  // 用户看到的就是"淡出的一瞬间整页弹了一下"。冻结值等于隐藏前的真实值，所以内容纹丝不动。
+  const autoHideBars = {
+    cur: false,
+    set: function (on) {
+      on = !!on;
+      if (on === autoHideBars.cur) return;
+      autoHideBars.cur = on;
+      const pf = playerFullEl();
+      try {
+        if (on && pf) {
+          const rootCS = getComputedStyle(document.documentElement);
+          ['--mb-top', '--mb-left', '--mb-right'].forEach(function (n) {
+            const v = rootCS.getPropertyValue(n).trim() || '0px';
+            pf.style.setProperty(n + '-frozen', v);
+          });
+        }
+      } catch (e) {}
+      try { nativeCall('setImmersiveBars', { on: on }).catch(function () {}); } catch (e) {}
+      if (!on) {
+        // 状态栏弹回来时原生会连推几次 insets（0 → 34 → 0），立刻解冻就会漂一下，等它稳
+        setTimeout(function () {
+          try {
+            if (!autoHideBars.cur && pf) {
+              pf.style.removeProperty('--mb-top-frozen');
+              pf.style.removeProperty('--mb-left-frozen');
+              pf.style.removeProperty('--mb-right-frozen');
+            }
+          } catch (e) {}
+        }, 600);
+      }
+    }
+  };
+  try { window.__mbAutoHideBars = autoHideBars; } catch (e) {}
 
   // app.js 的 pfSleep / pfWake 通过这两个口子驱动静置沉浸（见 1.0.35 说明）
   try {
@@ -2757,7 +2793,7 @@
     const btn = document.createElement('button');
     btn.className = 'pf-ctl mb-fs-btn';
     btn.id = 'mb-pf-fs';
-    btn.title = '收起播放页';
+    btn.title = '返回列表';
     btn.innerHTML = FS_SVG_CLOSE;
     // 1.0.37：海报页已经被沉浸页吃掉，这颗键不再切换布局，直接收起播放页回列表。
     btn.addEventListener('click', function (e) {

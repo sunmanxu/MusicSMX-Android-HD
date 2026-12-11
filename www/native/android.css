@@ -2324,6 +2324,18 @@ textarea {
    - 封面略微左移并钉住，不随歌词区宽度变化漂移
    - 歌词 / 译文字号直接对齐沉浸态那一档
    ========================================================= */
+/* 返回只留一颗：左上角那颗藏掉，功能交给底部 #mb-pf-fs（图标已换成 ←）。
+   两颗都在既占地方又容易点错。 */
+#player-full .pf-back-btn { display: none !important; }
+
+/* 静置（idle，5 秒无操作）时系统状态栏被原生收起，外层留白改用冻结值 ——
+   冻结值就是收起前的真实 insets，所以画面纹丝不动，只是那一条被背景吃掉。 */
+#player-full.idle {
+  padding-top: calc(var(--mb-top-frozen, var(--mb-top, env(safe-area-inset-top, 0px))) + var(--mb-extra-top, 0px));
+  padding-left: var(--mb-left-frozen, var(--mb-left, env(safe-area-inset-left, 0px)));
+  padding-right: var(--mb-right-frozen, var(--mb-right, env(safe-area-inset-right, 0px)));
+}
+
 @media (orientation: landscape) {
   /* 歌词区：原来 max-width 卡在 44vw（真机 536）导致右侧空一大片，
      放开到 72vw 让 flex 自己吃掉剩余宽度。
@@ -2338,11 +2350,17 @@ textarea {
   }
   /* 封面位置钉死：改成左对齐 + 固定左内边距。原来 justify-content:center
      会让封面随歌词区宽度被中心线推着漂；固定左边距后它老实停在 x≈104，
-     跟沉浸态的视觉重心一致。 */
+     跟沉浸态的视觉重心一致。
+     1.0.38 第二版：封面放大到 50svh（真机 406），跟沉浸态一个尺寸；
+     左边距收到 5vw（61），把让出来的宽度还给歌词区。 */
   #player-full:not(.pf-immo) .pf-body {
     justify-content: flex-start;
-    gap: clamp(24px, 3vw, 56px);
-    padding-left: clamp(80px, 8.5vw, 160px);
+    gap: clamp(20px, 2.6vw, 48px);
+    padding-left: clamp(48px, 5vw, 110px);
+  }
+  #player-full:not(.pf-immo) .pf-cover-col {
+    --pf-cover-size: clamp(240px, 50svh, 560px);
+    max-width: 44vw;
   }
   /* 字号对齐沉浸态：clamp(18px, 0.72vw + 1.16vh, 40px) */
   #player-full:not(.pf-immo) .pf-lyric-line,
