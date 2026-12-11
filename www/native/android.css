@@ -2365,7 +2365,17 @@ textarea {
   }
   #player-full:not(.pf-immo) .pf-cover-col {
     --pf-cover-size: clamp(240px, 50svh, 560px);
-    max-width: 44vw;
+    /* 宽度必须钉死成封面宽度：原来由内容撑开（长歌名的 min-content 能顶到 44vw=536），
+       而封面在列里居中 —— 歌名一长，海报就整体右移几十像素。
+       实测同一个位置：普通歌 445 宽（海报 x=80）、长标题 536 宽（海报 x=126）。 */
+    width: calc(var(--pf-cover-size));
+    flex: 0 0 auto;
+    max-width: none;
+  }
+  /* 歌名/歌手/专辑：允许收缩到封面宽度以内，超长走省略号，不再把整列撑宽 */
+  #player-full:not(.pf-immo) .pf-meta {
+    min-width: 0;
+    max-width: 100%;
   }
   /* 字号对齐沉浸态：clamp(18px, 0.72vw + 1.16vh, 40px) */
   #player-full:not(.pf-immo) .pf-lyric-line,
