@@ -4,16 +4,16 @@ MusicSMX 的安卓版：本地音乐播放器，主要给平板（横屏）用�
 专辑封面与歌词的多源自动补全、元数据批量修复，界面与桌面版保持一致。
 
 - 包名：`cn.sunmanxu.musicsmx`　应用名：MusicSMX
-- 下载安装：见 [Releases](https://github.com/sunmanxu/MusicSMX-HD/releases)
+- 下载安装：见 [Releases](https://github.com/sunmanxu/MusicSMX-Android-HD/releases)
 - 桌面版：[sunmanxu/MusicSMX](https://github.com/sunmanxu/MusicSMX)
 
 ## 仓库与发布
 
-- 仓库：`https://github.com/sunmanxu/MusicSMX-HD`
+- 仓库：`https://github.com/sunmanxu/MusicSMX-Android-HD`
 - **独立仓库**，不和桌面版 `sunmanxu/MusicSMX` 混用：桌面版 tag 是 `v*`（且 `release.yml` 见 `v*` 就打桌面包），
   安卓版走 `android-v*`；两套构建工具链（Electron vs Gradle）和产物（exe vs APK）也完全不同。
 - APK **不进版本库**（`.gitignore` 里 `*.apk`），成品统一挂 Release；
-- 首个 Release：`android-v1.0.20` → <https://github.com/sunmanxu/MusicSMX-HD/releases/tag/android-v1.0.20>
+- 首个 Release：`android-v1.0.20` → <https://github.com/sunmanxu/MusicSMX-Android-HD/releases/tag/android-v1.0.20>
   （资产 `MusicSMX-1.0.20-debug.apk`，约 4.8 MB，CI 构建、versionCode 21 / versionName 1.0.20）；
 - **CI 只编译，不发布**（1.0.21 起）：runner 的 debug 签名每次临时生成，和真机上的签名不同，覆盖安装会失败，
   应用内更新也就没法用。所以 Release 里的 APK 一律由本机签名后上传：
@@ -50,7 +50,7 @@ MusicSMX 的安卓版：本地音乐播放器，主要给平板（横屏）用�
 - 首次推送（GitHub 上还没建这个仓库时）：
 
   ```powershell
-  # 先在网页新建同名空仓库 MusicSMX-HD，不要勾 README / .gitignore（避免首次推送冲突）
+  # 先在网页新建同名空仓库 MusicSMX-Android-HD，不要勾 README / .gitignore（避免首次推送冲突）
   git push -u origin main
   ```
 
@@ -988,7 +988,7 @@ Capacitor 的插件方法是排队执行的 → 所有网络请求实际是**串
 **做了什么**
 
 - 设置面板底部那颗「检查更新」变成一套完整流程（`www/native/bridge.js` 里新增 `updateCenter`，`app.js` 一行没动）：
-  1. 点一下 → 查 `api.github.com/repos/sunmanxu/MusicSMX-HD/releases/latest`，按语义化版本号比较，
+  1. 点一下 → 查 `api.github.com/repos/sunmanxu/MusicSMX-Android-HD/releases/latest`，按语义化版本号比较，
      状态行显示「发现新版本 vX.Y.Z（当前 …，安装包 4.8 MB）」或「已是最新版本」；
   2. 有新版时按钮自己变成「下载并安装」，下载时 4px 进度条 + 「下载中 42%（2.1 / 4.8 MB）」；
   3. 下载完先验「是不是本应用 / 签名是否一致」，都过了才交给系统安装器；不一致就明说，不进安装器白挨一句"未安装"；
@@ -1255,17 +1255,17 @@ Capacitor 的插件方法是排队执行的 → 所有网络请求实际是**串
 
 `app.js` 里给 `#logo-home` 绑的是桌面版仓库 `https://github.com/sunmanxu/MusicSMX`（`mb.openExternal`），
 安卓版点进去会跑到隔壁仓库。这一版在 `bridge.js` 里克隆 `#logo-home` 换掉那个 handler，
-改跳 **`https://github.com/sunmanxu/MusicSMX-HD`**，并用 `nativeCall('openExternal')` 直接拉起系统浏览器
+改跳 **`https://github.com/sunmanxu/MusicSMX-Android-HD`**，并用 `nativeCall('openExternal')` 直接拉起系统浏览器
 （不走 `mb.openExternal` 的那层"确认跳转"弹窗，点一下就开）。悬停标题改成「打开 GitHub 上的安卓版仓库」。
 
 **② 仓库简介**
 
-`sunmanxu/MusicSMX-HD` 之前确实没写简介。已通过 GitHub API 补上：
+`sunmanxu/MusicSMX-Android-HD` 之前确实没写简介。已通过 GitHub API 补上：
 
 - 简介：`MusicSMX 安卓/平板版（Capacitor 壳 + 复用桌面渲染层）：本地音乐播放器，SAF 曲库、通知栏控制、封面与歌词多源自动补全。桌面版见 sunmanxu/MusicSMX`
 - Topics：`music-player, android, capacitor, webview, local-music, tablet`
 
-**真机实测**：点 logo → `com.android.browser` 起来，地址栏是 `github.com/sunmanxu/MusicSMX-HD`；
+**真机实测**：点 logo → `com.android.browser` 起来，地址栏是 `github.com/sunmanxu/MusicSMX-Android-HD`；
 版本角标 `安卓HD 1.0.28`。
 
 ## 1.0.29（2026-12-10）

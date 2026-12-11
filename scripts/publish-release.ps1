@@ -22,7 +22,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-$repo = 'sunmanxu/MusicSMX-HD'
+$repo = 'sunmanxu/MusicSMX-Android-HD'
 $root = Split-Path -Parent $PSScriptRoot
 $gradle = Join-Path $root 'android\app\build.gradle'
 $readme = Join-Path $root 'README.md'
