@@ -2330,6 +2330,9 @@
   // 封面与歌词各自放大到撑满画面（用户原话：只显示专辑封面和歌词，并进行一定程度的拉伸）。
   const FS_SVG_IN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>';
   const FS_SVG_OUT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg>';
+  // 1.0.37：海报页被沉浸页取代之后，左下角那颗键不再是「进 / 出全屏」，
+  // 而是「收起播放页」。图标换成向下的折角。
+  const FS_SVG_CLOSE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>';
 
   function playerFullEl() { return document.getElementById('player-full'); }
 
@@ -2501,8 +2504,8 @@
       const btn = document.getElementById('mb-pf-fs');
       if (btn) {
         btn.classList.toggle('on', !!on);
-        btn.title = on ? '退出全屏（回到完整播放页）' : '全屏沉浸（只显示封面和歌词）';
-        btn.innerHTML = on ? FS_SVG_OUT : FS_SVG_IN;
+        // 1.0.37：这颗键已经是「收起播放页」，不再随沉浸态换图标/文案
+        btn.title = '收起播放页';
       }
       // 连系统状态栏一起收起来才是真沉浸；失败也不影响页面内的沉浸布局
       try { nativeCall('setImmersiveBars', { on: !!on }).catch(function () {}); } catch (e) {}
@@ -2754,11 +2757,14 @@
     const btn = document.createElement('button');
     btn.className = 'pf-ctl mb-fs-btn';
     btn.id = 'mb-pf-fs';
-    btn.title = '全屏沉浸（只显示封面和歌词）';
-    btn.innerHTML = FS_SVG_IN;
+    btn.title = '收起播放页';
+    btn.innerHTML = FS_SVG_CLOSE;
+    // 1.0.37：海报页已经被沉浸页吃掉，这颗键不再切换布局，直接收起播放页回列表。
     btn.addEventListener('click', function (e) {
       e.stopPropagation();
-      setImmersive(!isImmersive());
+      try {
+        if (typeof window.closePlayerFull === 'function') window.closePlayerFull();
+      } catch (err) {}
     });
     // 这颗按钮的按下/触摸事件不能冒到 #player-full —— 那边绑着 pfWake，
     // 一冒上去就是「刚进沉浸立刻被自己这一下点醒」，画面连闪两次。
@@ -2767,7 +2773,8 @@
     });
     box.appendChild(btn);
     ctl.insertBefore(box, ctl.firstChild);
-    // 播放页被关掉（点返回 / 侧滑）时把沉浸态复位，下次打开还是完整播放页
+    // 播放页被关掉（点返回 / 侧滑 / 这颗收起键）时把沉浸态复位，
+    // 下次打开交给 openPlayerFull 重新按当前布局进
     const pf = playerFullEl();
     if (pf) {
       try {
@@ -2776,16 +2783,6 @@
         }).observe(pf, { attributes: true, attributeFilter: ['hidden', 'class'] });
       } catch (err) {}
     }
-    // 沉浸态下点一下歌词空白处也能退出（手上不想找那个小按钮时）
-    try {
-      const ly = document.getElementById('pf-lyrics');
-      if (ly) ly.addEventListener('click', function (ev) {
-        if (!isImmersive()) return;
-        // 点歌词行是「跳到这句」，只有点空白才退出
-        if (ev.target && ev.target.closest && ev.target.closest('.pf-lyric-line, .pf-lyric-row')) return;
-        setImmersive(false);
-      });
-    } catch (err) {}
   }
 
   function boot() {

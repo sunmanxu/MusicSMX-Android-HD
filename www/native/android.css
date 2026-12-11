@@ -2204,3 +2204,115 @@ textarea {
 #player-full.lay-editing .pf-cover-wrap > * {
   pointer-events: none;
 }
+
+/* ============================================================================
+   37) 1.0.37：海报页被沉浸页取代 —— 竖屏补齐收藏 / 音量
+
+   openPlayerFull 现在直接进沉浸布局，普通态那套底栏不再出现。横屏有左列
+   接着进度 / 收藏 / 音量，竖屏的封面是铺满整屏的壁纸、没有「左栏」，
+   这两件就悬空了（收藏没地方点、音量只能靠系统音量键）。
+
+   所以竖屏也在最底补一行，左边让开左下角那颗「收起播放页」——
+   那颗键占 8~60，这里从 64 起，两边不打架。
+   ============================================================================ */
+@media (orientation: portrait) {
+  #player-full.pf-immo #pf-immo-foot {
+    display: flex;
+    position: absolute;
+    left: clamp(64px, 17vw, 96px);
+    right: clamp(16px, 4.8vw, 44px);
+    bottom: clamp(2px, 0.8vh, 8px);
+    height: clamp(26px, 2.6vh, 34px);
+    align-items: center;
+    gap: clamp(8px, 1.6vh, 14px);
+    pointer-events: none;
+    z-index: 4;
+  }
+  #pf-immo-foot > * { pointer-events: auto; }
+  #pf-immo-foot #pf-immo-vol { max-width: 50%; }
+
+  /* 竖屏底部已经三层（缩略图 / 按钮排 / 收藏+音量），塞不下第四条进度条了。
+     所以竖屏走顶部：一条细线压在壁纸上，可点可拖，不占任何布局空间。 */
+  #player-full.pf-immo #pf-immo-seek {
+    display: flex;
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    height: clamp(20px, 2.4vh, 28px);
+    margin-top: 0;
+    padding: 0 clamp(12px, 3vw, 24px);
+    z-index: 5;
+  }
+  #pf-immo-seek .pis-track::before,
+  #pf-immo-seek .pis-fill {
+    height: 2px;
+    margin-top: -1px;
+  }
+}
+
+/* ============================================================================
+   38) 1.0.37：沉浸态唯一的出口 —— 左下角那颗「收起播放页」
+
+   §26 把整个 .pf-bottom（连同里面的 .pf-side-left）压成 opacity:0 +
+   visibility:hidden 了，那是"海报页那些操作层在沉浸态不要露"的老规则。
+   现在海报页没了、全屏里没有第二个出口，所以单独把这一条放出来：
+   容器本身仍不吃点击（不然底部一条都会挡住），只有那颗按钮自己收事件。
+   ============================================================================ */
+#player-full.pf-immo .pf-bottom {
+  opacity: 1 !important;
+  visibility: visible;
+  pointer-events: none;
+  background: none;
+  border: none;
+}
+#player-full.pf-immo .pf-bottom .pf-side-left {
+  opacity: 1 !important;
+  visibility: visible !important;
+  pointer-events: auto !important;
+}
+
+/* ---- 进度条内部结构：上面那套子元素样式写在横屏 media 里，竖屏顶部细条也要用，
+   这里补一份与方向无关的（横屏两条取值一致，不冲突）。 ---- */
+#pf-immo-seek .pis-cur,
+#pf-immo-seek .pis-dur { flex: 0 0 auto; }
+#pf-immo-seek .pis-track {
+  position: relative;
+  flex: 1 1 auto;
+  height: 100%;
+  pointer-events: auto;
+  touch-action: none;
+}
+#pf-immo-seek .pis-track::before {
+  content: '';
+  position: absolute;
+  left: 0; right: 0; top: 50%;
+  height: 3px; margin-top: -1.5px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.18);
+}
+#pf-immo-seek .pis-fill {
+  position: absolute;
+  left: 0; top: 50%;
+  height: 3px; margin-top: -1.5px;
+  border-radius: 2px;
+  width: var(--immo-prog, 0%);
+  background: rgba(255, 255, 255, 0.9);
+}
+#pf-immo-seek .pis-knob {
+  position: absolute;
+  top: 50%; left: var(--immo-prog, 0%);
+  width: 9px; height: 9px;
+  margin: -4.5px 0 0 -4.5px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 8px rgba(0, 0, 0, 0.45);
+}
+#pf-immo-seek.seeking .pis-knob { transform: scale(1.55); }
+
+/* 竖屏顶部那条细一档 */
+@media (orientation: portrait) {
+  #pf-immo-seek .pis-track::before,
+  #pf-immo-seek .pis-fill { height: 2px; margin-top: -1px; }
+  #pf-immo-seek .pis-knob { width: 8px; height: 8px; margin: -4px 0 0 -4px; }
+}
