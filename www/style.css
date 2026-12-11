@@ -2883,16 +2883,17 @@ body.dragging #content::after {
   overscroll-behavior: contain;
   scroll-behavior: smooth;
   scrollbar-width: none;
-  -webkit-mask-image: linear-gradient(180deg, transparent 0%, #000 15%, #000 85%, transparent 100%);
-  mask-image: linear-gradient(180deg, transparent 0%, #000 15%, #000 85%, transparent 100%);
+  /* 1.0.37：上下渐隐从 15% 收窄到 2%。
+     原来是给「首尾也能滚到正中」那套留白配的，留白撤掉之后
+     第一句会直接贴在容器顶上，15% 的渐隐会把它糊掉一大半。 */
+  -webkit-mask-image: linear-gradient(180deg, transparent 0%, #000 2%, #000 98%, transparent 100%);
+  mask-image: linear-gradient(180deg, transparent 0%, #000 2%, #000 98%, transparent 100%);
 }
-/* 首尾spacer：让第一行和最后一行都能滚动到容器中间，避免露出背景 */
-.pf-lyrics::before, .pf-lyrics::after {
-  content: '';
-  display: block;
-  height: 45%;
-  flex-shrink: 0;
-}
+/* 1.0.37：首尾 spacer 撤掉。
+   原来上下各留 45%，为的是「第一行和最后一行也能滚到容器正中」——
+   代价是刚开始播放时上方空一大片、快播完时最后几句被一直往上拉。
+   现在留零，滚动位置由 scrollTo 自己 clamp 到 [0, 最大可滚]：
+   第一句贴顶、最后一句贴底，中间段照样能把当前行居中对齐。 */
 .pf-lyrics::-webkit-scrollbar { display: none; }
 /* ---------- 多列歌词（原文 / 翻译 / 音译并排） ----------
    实现要点：用 CSS Grid 让「一行歌词 = 一个 grid row」，各列共用同一行高，
