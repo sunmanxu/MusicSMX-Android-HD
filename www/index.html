@@ -160,10 +160,6 @@
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg>
             </button>
           </li>
-          <li class="nav-item" data-view="radio">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none"><path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5M19.1 4.9C23 8.8 23 15.1 19.1 19" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="12" r="2" fill="currentColor"/></svg>
-            网络电台
-          </li>
         </ul>
       </div>
       <div class="side-section">
@@ -611,6 +607,15 @@
   <div class="ctx-item" data-action="complete-info">
     <svg width="14" height="14" viewBox="0 0 24 24" fill="none"><path d="M20.6 13.4l-7.2 7.2a2 2 0 0 1-2.8 0l-7-7a2 2 0 0 1-.6-1.4V4a1 1 0 0 1 1-1h8.2a2 2 0 0 1 1.4.6l7 7a2 2 0 0 1 0 2.8z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="8" cy="8" r="1.6" fill="currentColor"/></svg>
     补全歌曲信息…
+  </div>
+  <div class="ctx-sep"></div>
+  <div class="ctx-item" data-action="filter-artist" id="ctx-filter-artist">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 21l-4.3-4.3"/><circle cx="10.5" cy="10.5" r="6.5"/><circle cx="10.5" cy="9" r="2" stroke-width="1.6"/><path d="M7 14.4c0-1.6 1.6-2.4 3.5-2.4s3.5.8 3.5 2.4" stroke-width="1.6"/></svg>
+    <span id="ctx-filter-artist-label">筛选该歌手</span>
+  </div>
+  <div class="ctx-item" data-action="filter-album" id="ctx-filter-album">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.4"/><path d="M12 3v2.4M12 18.6V21"/></svg>
+    <span id="ctx-filter-album-label">筛选该专辑</span>
   </div>
   <div class="ctx-sep"></div>
   <div class="ctx-item" data-action="online-qqmusic" id="ctx-online-qq" title="在 QQ音乐打开这首歌">
@@ -1403,10 +1408,14 @@
          左右重新各 2 个，并且不用再补隐形占位。加按钮请成对加。 -->
     <div class="pf-controls">
       <div class="pf-center">
-        <!-- 隐形占位：右边多了一颗「译」，左边补一个等宽的，播放键才还在窗口正中。
-             宽度跟 .pf-ctl 走，换尺寸/换屏幕都不用改。 -->
-        <span class="pf-ctl mb-center-spacer" aria-hidden="true"></span>
         <button class="pf-ctl" id="pf-mode" title="播放模式"></button>
+        <!-- 歌词调速胶囊：贴在「上一首」左边，− 延后 / + 提前，点数值归零（每首单独记忆）。
+             宽度按「两个按钮 + 一个间距」算，左边才跟右边四颗按钮等宽，播放键仍落正中。 -->
+        <div class="lyric-offset pf-lo-capsule" title="本首歌词同步微调：+ 提前，− 延后，点数值归零">
+          <button class="lo-btn" data-lo="-1" title="歌词延后 0.1 秒">−</button>
+          <span class="lo-val" data-lo-val title="点击归零">0.0s</span>
+          <button class="lo-btn" data-lo="1" title="歌词提前 0.1 秒">+</button>
+        </div>
         <button class="pf-ctl" id="pf-prev" title="上一首">
           <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor">
             <path d="M6 5h2v14H6zM20 5v14L9.5 12z"/>
@@ -1437,6 +1446,9 @@
             <path d="M1 14h6M9 8h6M17 16h6" stroke-width="2"/>
           </svg>
         </button>
+        <!-- 隐形配重：左边那颗歌词调速胶囊比普通按钮宽，这里补上同样的差值，
+             播放键才仍然落在窗口正中（宽度由 --pf-ctl-w / --pf-gap 推出来） -->
+        <span class="pf-lo-balance" aria-hidden="true"></span>
       </div>
       <div class="pf-side pf-side-right">
         <button class="pf-ctl pf-fav-btn" id="pf-fav" title="收藏">

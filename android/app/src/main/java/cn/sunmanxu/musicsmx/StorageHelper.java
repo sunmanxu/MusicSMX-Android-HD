@@ -211,8 +211,27 @@ public class StorageHelper {
         try {
             File f = new File(filePath);
             if (!f.exists()) { r.put("ok", false); r.put("error", "文件不存在"); return r; }
+            String text = readText(f);
             r.put("ok", true);
-            r.put("text", readText(f));
+            r.put("text", text);
+            // 渲染层读缓存时判的是 res.lrc（跟联网接口同一个字段名），只给 text 永远不命中，
+            // 每次都要回网上找一遍。两个键都给，老代码新代码都能接。
+            r.put("lrc", text);
+            // 边车 <名字>.lrc.json：译文 / 音译 / 逐字 / 本首调速都在这，命中缓存时一并带上，
+            // 否则走本地歌词就会丢翻译（要看译文又得联网）。
+            File side = new File(f.getAbsolutePath() + ".json");
+            if (side.isFile()) {
+                try {
+                    JSONObject s = new JSONObject(readText(side));
+                    String tl = s.optString("tlyric", "");
+                    String rl = s.optString("rlyric", "");
+                    String yr = s.optString("yrc", "");
+                    if (!tl.isEmpty()) r.put("tlyric", tl);
+                    if (!rl.isEmpty()) r.put("rlyric", rl);
+                    if (!yr.isEmpty()) r.put("yrc", yr);
+                    if (s.has("offset")) r.put("offset", s.optDouble("offset", 0));
+                } catch (Exception ignore) {}
+            }
         } catch (Exception e) {
             try { r.put("ok", false); r.put("error", String.valueOf(e.getMessage())); } catch (Exception ignore) {}
         }

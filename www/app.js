@@ -4584,7 +4584,9 @@ async function fetchAndApplyLyricsCore(track, silent = false) {
   if (S.localLyricsFiles.has(lyricsKey) && window.mb && window.mb.readLyricsFile) {
     try {
       const res = await window.mb.readLyricsFile(S.localLyricsFiles.get(lyricsKey));
-      if (res.ok && res.lrc && lrcTitleMatches(res.lrc, track.title)) {
+      // 老原生实现只回 text，新实现两个键都给；这里两种都认，别因为字段名对不上就整段走网络
+      const cachedLrc = (res && (res.lrc || res.text)) || '';
+      if (res.ok && cachedLrc && lrcTitleMatches(cachedLrc, track.title)) {
         // 边车里存过这首的歌词调速：配置里按路径没记过才采用 —— 文件挪位置/换盘也能找回
         if (typeof res.offset === 'number' && Math.abs(res.offset) > 0.001) {
           const m = lyricOffsetsMap();
@@ -4596,7 +4598,7 @@ async function fetchAndApplyLyricsCore(track, silent = false) {
         }
         // 边车（.lrc.json）存在时会带上 tlyric/rlyric/yrc，这样逐字和音译不会因为走缓存就消失
         const lyricsData = {
-          lrc: res.lrc,
+          lrc: cachedLrc,
           tlyric: res.tlyric || '',
           rlyric: res.rlyric || '',
           yrc: res.yrc || '',
@@ -8366,6 +8368,19 @@ document.addEventListener('contextmenu', (e) => {
         item.style.display = (action === 'copy-track-name') ? 'none' : '';
       }
     });
+    // 筛选歌手 / 专辑：把这一行的歌手、专辑名直接写进菜单项，缺哪个就把哪项藏掉
+    const fArtist = ((track && track.artist) || '').trim();
+    const fAlbum = ((track && track.album) || '').trim();
+    const badArtist = !fArtist || /^未知/.test(fArtist);
+    const badAlbum = !fAlbum || isBadAlbumName(fAlbum);
+    const aLab = $('ctx-filter-artist-label');
+    const bLab = $('ctx-filter-album-label');
+    const aItem = $('ctx-filter-artist');
+    const bItem = $('ctx-filter-album');
+    if (aLab) aLab.textContent = badArtist ? '筛选该歌手' : ('只看歌手：' + fArtist);
+    if (bLab) bLab.textContent = badAlbum ? '筛选该专辑' : ('只看专辑：' + fAlbum);
+    if (aItem) aItem.style.display = (isPlaceholder || badArtist) ? 'none' : '';
+    if (bItem) bItem.style.display = (isPlaceholder || badAlbum) ? 'none' : '';
   }
   // 先显示以获取实际尺寸
   menu.style.visibility = 'hidden';
@@ -8817,6 +8832,19 @@ document.querySelectorAll('#context-menu .ctx-item').forEach(item => {
       case 'complete-info':
         openCompleteInfoModal(ctxTrackIdx);
         break;
+      // 筛选歌手 / 专辑：复用列表已有的筛选状态（顶部会出现「筛选歌手：xxx ✕ 退出」标签）
+      case 'filter-artist': {
+        const ar = ((track && track.artist) || '').trim();
+        if (!ar || /^未知/.test(ar)) { toast('这首歌没有歌手信息'); break; }
+        toggleTrackFilter('artist', ar);
+        break;
+      }
+      case 'filter-album': {
+        const al = ((track && track.album) || '').trim();
+        if (!al || isBadAlbumName(al)) { toast('这首歌没有专辑信息'); break; }
+        toggleTrackFilter('album', al);
+        break;
+      }
       case 'complete-info-batch':
         completeInfoBatch();
         break;

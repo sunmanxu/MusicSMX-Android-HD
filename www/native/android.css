@@ -1582,3 +1582,65 @@ textarea {
 @media (hover: none) {
   .mp3-row:hover { background: transparent; }
 }
+/* 42.2 1.0.40
+   ① 音量条那根横线再细一档（4px → 2px），滑块尺寸不动
+   ② 播放页「译」键去掉主题橙，跟旁边按钮同色，开着只是更亮
+   ③ 播放页底栏「歌词调速」胶囊（贴在「上一首」左边） */
+#pf-volume.pf-volume {
+  height: 2px !important;
+  border-radius: 1px;
+}
+#volume {
+  height: 2px !important;
+  border-radius: 1px;
+}
+
+.pf-ctl.pf-trans-ctl { color: rgba(255, 255, 255, 0.8); }
+.pf-ctl.pf-trans-ctl.active,
+.pf-ctl.pf-trans-ctl.active:hover {
+  color: #fff;
+  text-shadow: none;
+}
+.pf-ctl.pf-trans-ctl.no-lyrics { opacity: 0.4; }
+
+/* 胶囊宽度 = 两个按钮 + 一个间距。它在左边顶掉了一个按钮位，右侧就用
+   .pf-lo-balance 补上多出来的那点宽度，播放键仍在窗口正中。
+   两档尺寸跟 android.css 里 .pf-ctl 的断点保持一致。 */
+:root { --pf-ctl-w: clamp(46px, 4vh, 64px); --pf-gap: clamp(12px, 1.6vw, 30px); }
+@media (min-width: 900px) { :root { --pf-ctl-w: clamp(38px, 3.6vh, 46px); } }
+.pf-lo-balance {
+  /* 右侧比左侧多一个 gap（四个按钮对三个），所以配重只要一个按钮宽 */
+  width: var(--pf-ctl-w);
+  flex: 0 0 auto;
+  visibility: hidden;
+  pointer-events: none;
+}
+.pf-lo-capsule {
+  width: calc(2 * var(--pf-ctl-w) + var(--pf-gap));
+  height: clamp(34px, 3.1vh, 44px);
+  justify-content: space-between;
+  padding: 0 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.07);
+  opacity: 0.9;
+  transition: opacity 0.2s, background 0.2s;
+}
+.pf-lo-capsule:hover,
+.pf-lo-capsule:active { opacity: 1; background: rgba(255, 255, 255, 0.11); }
+.pf-lo-capsule .lo-btn {
+  width: 34px;
+  height: 26px;
+  border-radius: 999px;
+  font-size: 18px;
+  color: rgba(255, 255, 255, 0.66);
+}
+.pf-lo-capsule .lo-btn:hover { background: rgba(255, 255, 255, 0.14); color: #fff; }
+.pf-lo-capsule .lo-val {
+  min-width: 0;
+  flex: 1;
+  font-size: 12px;
+  letter-spacing: 0.01em;
+  color: rgba(255, 255, 255, 0.55);
+}
+/* 本首调过：数值亮起来，一眼看出这首动过，但不抢按钮的主色 */
+.pf-lo-capsule .lo-val.active { color: #fff; font-weight: 600; font-variant-numeric: tabular-nums; }
