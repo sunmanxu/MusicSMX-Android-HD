@@ -1626,7 +1626,11 @@ textarea {
   opacity: 0.5;
   transition: opacity 0.2s, background 0.2s;
 }
-.pf-lo-capsule:hover,
+/* 触摸屏上 :hover 会粘住不散，点一下胶囊松手后整颗就亮成不透明。
+   只给真正有鼠标指针的设备 hover 反馈；触摸只保留按下瞬间的 :active。 */
+@media (hover: hover) and (pointer: fine) {
+  .pf-lo-capsule:hover { opacity: 1; background: rgba(255, 255, 255, 0.1); }
+}
 .pf-lo-capsule:active { opacity: 1; background: rgba(255, 255, 255, 0.1); }
 .pf-lo-capsule .lo-btn {
   width: 34px;
@@ -1635,7 +1639,9 @@ textarea {
   font-size: 18px;
   color: rgba(255, 255, 255, 0.66);
 }
-.pf-lo-capsule .lo-btn:hover { background: rgba(255, 255, 255, 0.14); color: #fff; }
+@media (hover: hover) and (pointer: fine) {
+  .pf-lo-capsule .lo-btn:hover { background: rgba(255, 255, 255, 0.14); color: #fff; }
+}
 .pf-lo-capsule .lo-val {
   /* 给「+0.2s」留够宽度：以前 flex:1 只剩十几像素，数字会被「+」压住 */
   min-width: 46px;
@@ -1645,5 +1651,6 @@ textarea {
   letter-spacing: 0.01em;
   color: rgba(255, 255, 255, 0.55);
 }
-/* 本首调过：数值亮起来，一眼看出这首动过，但不抢按钮的主色 */
-.pf-lo-capsule .lo-val.active { color: #fff; font-weight: 600; font-variant-numeric: tabular-nums; }
+/* 调过值的数值不再变白加粗：胶囊松手后保持打开时的半透明观感，
+   不因为「这首动过 / 行距动过」就一直亮着。 */
+.pf-lo-capsule .lo-val.active { color: rgba(255, 255, 255, 0.55); font-weight: 400; font-variant-numeric: tabular-nums; }
