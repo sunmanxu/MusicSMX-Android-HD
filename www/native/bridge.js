@@ -3074,7 +3074,7 @@
   // ---------------- 1.0.28：左上角 logo → 安卓版仓库 ----------------
   // app.js 里给 #logo-home 绑的是桌面版仓库（https://github.com/sunmanxu/MusicSMX），
   // 安卓版点进去会跑到隔壁仓库；这里克隆节点换掉那个 handler，改跳安卓版仓库。
-  const ANDROID_REPO_URL = 'https://github.com/sunmanxu/MusicSMX-Android-HD';
+  const ANDROID_REPO_URL = 'https://github.com/sunmanxu/MusicSMX-HD';
   function installLogoGithub() {
     try {
       const logo = document.getElementById('logo-home');
@@ -3461,7 +3461,7 @@
       // 状态机：idle/检查完但没新版 → 重新检查；有新版 → 下载安装；签名冲突 → 去网页
       if (UPD.phase === 'ready') { doDownloadAndInstall(); return; }
       if (UPD.phase === 'sigMismatch') {
-        const url = (UPD.info && UPD.info.htmlUrl) || 'https://github.com/sunmanxu/MusicSMX-Android-HD/releases';
+        const url = (UPD.info && UPD.info.htmlUrl) || 'https://github.com/sunmanxu/MusicSMX-HD/releases';
         mb.openUpdatePage(url);
         return;
       }

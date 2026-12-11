@@ -34,7 +34,7 @@ import java.security.MessageDigest;
 public class Updater {
 
     private static final String TAG = "MusicUpdater";
-    public static final String REPO = "sunmanxu/MusicSMX-Android-HD";
+    public static final String REPO = "sunmanxu/MusicSMX-HD";
     private static final String API_LATEST = "https://api.github.com/repos/" + REPO + "/releases/latest";
     private static final String UA = "MusicSMX-Android/HD";
 
