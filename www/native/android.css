@@ -2316,3 +2316,38 @@ textarea {
   #pf-immo-seek .pis-fill { height: 2px; margin-top: -1px; }
   #pf-immo-seek .pis-knob { width: 8px; height: 8px; margin: -4px 0 0 -4px; }
 }
+
+/* =========================================================
+   39) 1.0.38 海报页回位（沉浸态暂时下线）
+   - openPlayerFull 不再自动进沉浸，打开就是专辑页
+   - 歌词区按沉浸态的尺寸放大：宽度放开到 72vw、高度 86svh
+   - 封面略微左移并钉住，不随歌词区宽度变化漂移
+   - 歌词 / 译文字号直接对齐沉浸态那一档
+   ========================================================= */
+@media (orientation: landscape) {
+  /* 歌词区：原来 max-width 卡在 44vw（真机 536）导致右侧空一大片，
+     放开到 72vw 让 flex 自己吃掉剩余宽度。
+     高度不再写死 —— 直接撑满 .pf-body 的剩余高度：
+     写 86svh 会把底下的进度条和五键顶出屏幕（实测底栏 bottom 跑到 829）。 */
+  #player-full:not(.pf-immo) .pf-lyrics-wrap {
+    max-width: 72vw;
+    flex: 1 1 auto;
+    align-self: stretch;
+    height: auto;
+    min-height: 0;
+  }
+  /* 封面位置钉死：改成左对齐 + 固定左内边距。原来 justify-content:center
+     会让封面随歌词区宽度被中心线推着漂；固定左边距后它老实停在 x≈104，
+     跟沉浸态的视觉重心一致。 */
+  #player-full:not(.pf-immo) .pf-body {
+    justify-content: flex-start;
+    gap: clamp(24px, 3vw, 56px);
+    padding-left: clamp(80px, 8.5vw, 160px);
+  }
+  /* 字号对齐沉浸态：clamp(18px, 0.72vw + 1.16vh, 40px) */
+  #player-full:not(.pf-immo) .pf-lyric-line,
+  #player-full:not(.pf-immo) .pf-lyric-row .pf-lyric-cell {
+    font-size: calc(clamp(18px, calc(0.72vw + 1.16vh), 40px) * var(--lyric-scale, 1));
+    font-size: calc(clamp(18px, calc(0.72vw + 1.16svh), 40px) * var(--lyric-scale, 1));
+  }
+}

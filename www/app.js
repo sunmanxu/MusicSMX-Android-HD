@@ -5933,10 +5933,10 @@ $('empty-state').addEventListener('click', () => $('sidebar-add-folder').click()
 function openPlayerFull() {
   if (S.current < 0) { toast('请先播放一首歌曲'); return; }
   pf.open = true;
-  // 1.0.37：海报页不再单独存在 —— 打开播放页直接就是沉浸布局。
-  // 必须放在 hidden 置 false 之前：setImmersive 看到 #player-full 还是 hidden
-  // 就走 apply() 那条无动画分支，不会多出一次「暗一下再亮回来」的闪。
-  try { if (window.__mbImmersive) window.__mbImmersive.enter(); } catch (e) {}
+  // 1.0.38：沉浸态暂时下线，打开播放页回到海报页（专辑页）。
+  // 沉浸那套（bridge.js 的 __mbImmersive + #pf-immo-* 控件）代码全留着，
+  // 真要在打开时进沉浸，把下面这行的注释还原即可。
+  // try { if (window.__mbImmersive) window.__mbImmersive.enter(); } catch (e) {}
   $('player-full').hidden = false;
   document.body.style.overflow = 'hidden';
   // 初始化歌词行间距（按「真正有内容的列数」选单/双间距）
