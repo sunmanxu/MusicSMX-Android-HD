@@ -1456,3 +1456,38 @@ textarea {
     -webkit-user-select: none;
   }
 }
+
+/* =========================================================
+   41) 1.0.39：列表行的 hover 白底也会粘住（歌单页 / 播放队列）
+   - 真机现象：手指按住歌曲列表一会儿，那一行浮起一层白底
+     （--hover = rgba(255,255,255,0.05)），松手后白底不退，
+     看着像被选中了。
+   - 同一根因：WebView 把 :hover 钉在触摸起点，直到下一次点击别处。
+   - 改法：触屏下把「划过才亮」的底色退回透明。当前播放（accent 底）
+     与单击选中（白底 + 左侧橙条）用 :not() 保住，不受影响。
+   ========================================================= */
+@media (hover: none) {
+  .track-row:not(.current):not(.selected):hover,
+  .track-row.placeholder:hover,
+  .queue-item:not(.current):hover {
+    background: transparent;
+  }
+  /* 按住时也别弹系统长按菜单 / 文本选区 */
+  #track-list .track-row,
+  .queue-list .queue-item {
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+}
+
+/* 41.1 触屏没有多选语义（没有 Ctrl / Shift，也没法右键批量），
+   单击选中只该在内部记个位置（长按菜单还要用 S.selectedIdx），
+   不该在列表上留一块常驻白底 + 左色条 —— 那是桌面版的视觉。
+   真机实测：按住列表 0.9s，行会拿到 .selected，背景 6% 白，松手不退。 */
+@media (hover: none) {
+  .track-row.selected {
+    background: transparent;
+    box-shadow: none;
+  }
+}
