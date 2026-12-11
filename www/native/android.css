@@ -2051,3 +2051,156 @@ textarea {
   background: #fff;
   box-shadow: 0 0 6px rgba(0, 0, 0, 0.4);
 }
+
+/* ============================================================================
+   36) 沉浸态左列的「可视化布局调整」（native/layout-editor.js）
+
+   每个可调单元多一条 transform: translate(--lay-<key>-dx, --lay-<key>-dy)。
+   变量挂在 #player-full 上、由 JS 拖动时改写，这里只负责消费 ——
+   所以拖动不触发重排，封面的 --pf-cover-size、歌词的滚动位置、
+   #pf-immo-ctl 里随机键的绝对锚点全都不受影响。
+
+   默认值一律 0px：没调过的时候跟现在一模一样。
+   只在横屏挂 —— 竖屏封面是铺满整屏的壁纸，挪它会露边。
+   ============================================================================ */
+@media (orientation: landscape) {
+  #player-full.pf-immo .pf-cover-wrap {
+    transform: translate(var(--lay-cover-dx, 0px), var(--lay-cover-dy, 0px));
+  }
+  #player-full.pf-immo .pf-meta {
+    transform: translate(var(--lay-meta-dx, 0px), var(--lay-meta-dy, 0px));
+  }
+  #player-full.pf-immo #pf-immo-seek {
+    transform: translate(var(--lay-seek-dx, 0px), var(--lay-seek-dy, 0px));
+  }
+  #player-full.pf-immo #pf-immo-ctl {
+    transform: translate(var(--lay-ctl-dx, 0px), var(--lay-ctl-dy, 0px));
+  }
+  #player-full.pf-immo #pf-immo-foot {
+    transform: translate(var(--lay-foot-dx, 0px), var(--lay-foot-dy, 0px));
+  }
+}
+
+/* ---- 编辑态 ---- */
+#lay-toolbar { display: none; }
+#lay-readout,
+#lay-guide-v { display: none; }
+
+/* 封面默认要能长按：否则 WebView 在 500ms 左右弹原生上下文菜单/起文本选择，
+   顺手发一个 pointercancel 把长按计时打断，编辑器永远进不去。 */
+#player-full .pf-cover-wrap {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+#player-full.lay-editing #lay-toolbar {
+  display: flex;
+  position: absolute;
+  left: 50%;
+  bottom: clamp(10px, 2vh, 22px);
+  transform: translateX(-50%);
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px 8px 16px;
+  border-radius: 999px;
+  background: rgba(16, 18, 22, 0.86);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 10px 34px rgba(0, 0, 0, 0.5);
+  z-index: 60;
+  pointer-events: auto;
+}
+.lay-tip {
+  font-size: clamp(11px, 1.5vh, 14px);
+  color: rgba(255, 255, 255, 0.5);
+  white-space: nowrap;
+}
+.lay-btn {
+  height: clamp(28px, 3.8vh, 34px);
+  padding: 0 clamp(12px, 1.6vh, 16px);
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: transparent;
+  color: rgba(255, 255, 255, 0.82);
+  font-size: clamp(12px, 1.6vh, 15px);
+  line-height: 1;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.lay-btn:active { background: rgba(255, 255, 255, 0.12); }
+.lay-btn-primary {
+  background: var(--accent, #ff6b3d);
+  border-color: transparent;
+  color: #fff;
+}
+.lay-btn-primary:active { filter: brightness(1.1); }
+
+#player-full.lay-editing #lay-readout {
+  display: block;
+  position: absolute;
+  left: 50%;
+  top: clamp(8px, 1.6vh, 18px);
+  transform: translateX(-50%);
+  padding: 5px 12px;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.66);
+  color: #fff;
+  font-size: clamp(11px, 1.5vh, 14px);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  opacity: 0;
+  transition: opacity 0.15s ease;
+  pointer-events: none;
+  z-index: 60;
+}
+#player-full.lay-editing #lay-readout.on { opacity: 1; }
+
+/* 屏幕中线：拖动时出现，进入吸附范围时亮成主题色 */
+#player-full.lay-editing #lay-guide-v {
+  display: block;
+  position: absolute;
+  left: 50%;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: rgba(255, 255, 255, 0.2);
+  opacity: 0;
+  transition: opacity 0.15s ease, background 0.15s ease;
+  pointer-events: none;
+  z-index: 55;
+}
+#player-full.lay-editing #lay-guide-v.on { opacity: 1; }
+#player-full.lay-editing #lay-guide-v.snap {
+  background: var(--accent, #ff6b3d);
+  box-shadow: 0 0 12px var(--accent, #ff6b3d);
+}
+
+/* 可拖单元：虚线框提示"这里能抓" */
+#player-full.lay-editing .lay-target {
+  outline: 1px dashed rgba(255, 255, 255, 0.42);
+  outline-offset: 4px;
+}
+/* 随机键本来就从流里抽出去的，别在它身上再画一圈 */
+#player-full.lay-editing .pf-immo-btn#pf-immo-shuffle { outline: none; }
+/* 拖动中：换成实线，跟 hover 区分开 */
+#player-full.lay-editing .lay-target.lay-dragging {
+  outline: 1px solid var(--accent, #ff6b3d);
+  outline-offset: 4px;
+}
+
+/* 编辑态里这几个容器的空白处也要能按住拖，所以开 pointer-events；
+   里面的按钮则一律让出点击，避免"想拖整排却按到了播放键"。 */
+#player-full.lay-editing #pf-immo-seek,
+#player-full.lay-editing #pf-immo-ctl,
+#player-full.lay-editing #pf-immo-foot,
+#player-full.lay-editing .pf-meta,
+#player-full.lay-editing .pf-cover-wrap {
+  pointer-events: auto;
+  touch-action: none;
+}
+#player-full.lay-editing #pf-immo-ctl > *,
+#player-full.lay-editing #pf-immo-foot > *,
+#player-full.lay-editing #pf-immo-seek > *,
+#player-full.lay-editing .pf-cover-wrap > * {
+  pointer-events: none;
+}
