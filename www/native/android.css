@@ -1674,7 +1674,7 @@ textarea {
    点完随机键图标会一直是纯白。平板上没有鼠标，hover 这一档本来就多余，
    按下（:active）才是该有的反馈，所以这里把播放页控制栏的 hover 全部清掉。 */
 #player-full #pf-mode:hover,
-#player-full .pf-ctl:hover,
+#player-full .pf-ctl:not(.pf-play):hover,
 #player-full .pf-lo-capsule .lo-btn:hover,
 #player-full .lyric-offset .lo-btn:hover {
   background: transparent;
@@ -1682,3 +1682,6 @@ textarea {
 }
 #player-full #pf-mode:hover { color: var(--text-dim, #8b90a0); }
 #player-full .pf-lo-capsule .lo-btn:hover { color: rgba(255, 255, 255, 0.66); }
+/* 播放键除外：它是整颗白底的主按钮，清掉 hover 底色会变成「深色图标浮在暗背景上」，
+   看起来像按钮消失了。这里放回原本的白色圆底，只去掉放大。 */
+#player-full .pf-ctl.pf-play:hover { background: #fff; color: #222; transform: none; }
