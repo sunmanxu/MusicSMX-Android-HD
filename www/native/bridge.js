@@ -700,7 +700,7 @@
   const AUDIO_RE = /\.(mp3|flac|wav|ogg|oga|opus|m4a|aac|mp4|webm|aif|aiff)$/i;
 
   const mb = {
-    version: '1.0.36-android',
+    version: '1.0.37-android',
 
     // ---- 曲库 ----
     pickFolders: function () {
