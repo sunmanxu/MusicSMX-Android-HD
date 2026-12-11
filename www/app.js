@@ -13065,6 +13065,42 @@ document.addEventListener('click', (e) => {
   }
 }, true);
 
+// 一滑就收起浮层（1.0.40）：长按菜单 / 工具 / 个性化 / 设置 / 排序都一样。
+// 只用 click 收是不够的——手指直接往列表上一拖就滚起来了，click 压根不触发，菜单赖着不走。
+// 规则：手指起点落在浮层自己的盒子里不算（设置里要滚选项、MP3 面板要滚列表），
+// 落在外面（列表、封面、遮罩）动超过 12px 就全收。
+function floatAnyOpen() {
+  return POPOVER_IDS.some((id) => { const el = $(id); return el && !el.hidden; }) ||
+    RIGHT_MENU_IDS.some((id) => { const el = $(id); return el && !el.hidden; });
+}
+// 只有"里面真能滚"的容器才豁免：设置面板（settings-pop-body 是一长条要滚的）、
+// 各种 modal-box（MP3 面板列表），以及正在拖的滑块/输入框（拖一半被关掉太气人）。
+// 右键菜单 / 工具菜单 / 排序 / 个性化本身就是一列按钮，划它一下就是要收。
+function floatTouchStartedInside(target) {
+  if (!target || !target.closest) return false;
+  if (target.closest('#settings-modal, .modal-box')) return true;
+  if (target.closest('input, select, textarea, .range, .eq-band')) return true;
+  return false;
+}
+let floatTouchX = 0, floatTouchY = 0, floatTouchIn = false;
+document.addEventListener('touchstart', (e) => {
+  floatTouchIn = floatTouchStartedInside(e.target);
+  const p = e.touches && e.touches[0];
+  if (p) { floatTouchX = p.clientX; floatTouchY = p.clientY; }
+}, { capture: true, passive: true });
+document.addEventListener('touchmove', (e) => {
+  if (floatTouchIn) return;
+  const p = e.touches && e.touches[0];
+  if (!p) return;
+  if (Math.abs(p.clientX - floatTouchX) < 12 && Math.abs(p.clientY - floatTouchY) < 12) return;
+  if (floatAnyOpen()) closeAllFloatMenus();
+}, { capture: true, passive: true });
+// 桌面版/带触摸板的情况：滚轮也算滑动
+document.addEventListener('wheel', (e) => {
+  if (floatTouchStartedInside(e.target)) return;
+  if (floatAnyOpen()) closeAllFloatMenus();
+}, { capture: true, passive: true });
+
 // 悬浮窗被用户点 × 关掉时，主进程回推状态，避免按钮一直亮着
 if (window.mb && typeof mb.onLyricWindowState === 'function') {
   mb.onLyricWindowState((st) => {
