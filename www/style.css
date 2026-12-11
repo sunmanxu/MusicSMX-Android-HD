@@ -2890,12 +2890,12 @@ body.dragging #content::after {
   mask-image: linear-gradient(180deg, transparent 0%, #000 2%, #000 98%, transparent 100%);
 }
 /* 首尾 spacer：让第一行和最后一行也能往里靠一点，不贴死容器边缘。
-   45% 上方空太多、0% 又贴顶贴底，取 30% 折中。（1.0.37 调整） */
+   45% 上方空太多、0% 又贴顶贴底，先试 30%，再收到 20%。（1.0.37 调整） */
 .pf-lyrics::before,
 .pf-lyrics::after {
   content: '';
   display: block;
-  height: 30%;
+  height: 20%;
   flex-shrink: 0;
 }
 .pf-lyrics::-webkit-scrollbar { display: none; }
