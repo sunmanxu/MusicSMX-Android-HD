@@ -1408,9 +1408,15 @@
          左右重新各 2 个，并且不用再补隐形占位。加按钮请成对加。 -->
     <div class="pf-controls">
       <div class="pf-center">
+        <!-- 行间距胶囊：最左边，− 收紧 / + 放宽，点数值回 1.0（改的是播放页歌词行距倍率） -->
+        <div class="lyric-offset pf-lo-capsule pf-ls-capsule" title="歌词行间距：+ 放宽，− 收紧，点数值恢复 1.0">
+          <button class="lo-btn" data-ls="-1" title="行距收紧">−</button>
+          <span class="lo-val" data-ls-val title="点击恢复 1.0">×1.0</span>
+          <button class="lo-btn" data-ls="1" title="行距放宽">+</button>
+        </div>
         <!-- 歌词调速胶囊：放在「播放模式/随机」左边，随机键回到原来的位置（左起第一颗）。
              − 延后 / + 提前，点数值归零（每首单独记忆）。宽度按「两个按钮 + 一个间距」算，
-             左边才跟右边三个按钮等宽，播放键仍落正中（差值由 .pf-lo-balance 补）。 -->
+             左边才跟右侧按钮组等宽，播放键仍落正中（差值由 .pf-lo-balance 补）。 -->
         <div class="lyric-offset pf-lo-capsule" title="本首歌词同步微调：+ 提前，− 延后，点数值归零">
           <button class="lo-btn" data-lo="-1" title="歌词延后 0.1 秒">−</button>
           <span class="lo-val" data-lo-val title="点击归零">0.0s</span>

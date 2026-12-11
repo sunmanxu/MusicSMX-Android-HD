@@ -6700,7 +6700,47 @@ function pfSpacingFor(cols) {
 }
 function applyLyricSpacing(cols) {
   document.documentElement.style.setProperty('--lyric-spacing', pfSpacingFor(cols));
+  syncSpacingCapsule();
 }
+
+// 底栏「行间距」胶囊：显示 / 修改 pf.spacingSingle，和右侧面板那个「单」滑块同源。
+// 取 0.6～2.0 —— 再小两行字就叠在一起了，滑块那头也是这个量级。
+const LS_MIN = 0.6, LS_MAX = 2, LS_STEP = 0.05;
+function fmtSpacingVal(v) {
+  const s = v.toFixed(2);
+  return '×' + (s.charAt(s.length - 1) === '0' ? s.slice(0, -1) : s);
+}
+function syncSpacingCapsule() {
+  const el = document.querySelector('[data-ls-val]');
+  if (!el) return;
+  el.textContent = fmtSpacingVal(pf.spacingSingle);
+  el.classList.toggle('active', Math.abs(pf.spacingSingle - 1) > 0.001);
+}
+function setSpacingSingle(v) {
+  v = Math.round(Math.max(LS_MIN, Math.min(LS_MAX, v)) * 100) / 100;
+  pf.spacingSingle = v;
+  applyLyricSpacing(pfVisibleModes().length);
+  const sl = $('pf-spacing-single');
+  if (sl) sl.value = v;
+  const sv = $('pf-spacing-single-val');
+  if (sv) sv.textContent = v.toFixed(1);
+  saveConfig();
+}
+document.querySelectorAll('.pf-ls-capsule .lo-btn').forEach(btn => {
+  btn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    setSpacingSingle(pf.spacingSingle + parseFloat(btn.dataset.ls) * LS_STEP);
+  });
+});
+(function () {
+  const el = document.querySelector('[data-ls-val]');
+  if (!el) return;
+  el.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (Math.abs(pf.spacingSingle - 1) < 0.001) return;
+    setSpacingSingle(1);
+  });
+})();
 
 // 同步两颗「译」键（普通态 + 沉浸态）的选中态 + 行间距变量
 function syncPFLyricModeButtons() {
