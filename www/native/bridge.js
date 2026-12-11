@@ -549,11 +549,6 @@
     // 2) 播放详情页（用户嘴里的「专辑页」）：只要它在显示，这一下就是"关掉它"，绝不退出 App
     const pf = document.getElementById('player-full');
     if (shownSafe(pf)) {
-      // 2.1) 先退沉浸态：全屏只显示封面和歌词时，第一下返回是"恢复正常播放页"，
-      //      不然用户从沉浸里划一下就直接把整个播放页关掉了。
-      try {
-        if (isImmersive()) { setImmersive(false); return 'handled'; }
-      } catch (e) {}
       try {
         const btn = document.getElementById('pf-close');
         if (btn) btn.click(); else pf.hidden = true;
@@ -2325,203 +2320,11 @@
     setInterval(scheduleThumbPass, 2500);
   }
 
-  // ============ 1.0.14：播放页（海报页）左下角全屏按钮 + 沉浸模式 ============
-  // 沉浸态=只留「专辑封面 + 歌词」，顶栏返回键、播放控制、进度条、歌名歌手都收起来，
-  // 封面与歌词各自放大到撑满画面（用户原话：只显示专辑封面和歌词，并进行一定程度的拉伸）。
-  const FS_SVG_IN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>';
-  const FS_SVG_OUT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg>';
-  // 1.0.37：海报页被沉浸页取代之后，左下角那颗键不再是「进 / 出全屏」，
-  // 而是「收起播放页」。图标换成向下的折角。
-  const FS_SVG_CLOSE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>';
+  // ============ 播放页左下角的「返回列表」键 ============
+  // 1.0.38：沉浸态整套下线（见 CHANGELOG），这里只剩这一颗键。
+  const FS_SVG_BACK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>';
 
   function playerFullEl() { return document.getElementById('player-full'); }
-
-  // 沉浸态刚切换完的静默期（时间戳）。见 setImmersive 里的说明。
-  let IMMO_GUARD_UNTIL = 0;
-
-  function isImmersive() {
-    const pf = playerFullEl();
-    return !!(pf && pf.classList.contains('pf-immo'));
-  }
-
-  // 1.0.35：这套沉浸全屏原本只有左下角那颗按钮能开。现在「海报页静置 5 秒」也要走同一条路
-  // （用户原话：5 秒无操作的效果就是像左下角按钮点进去那样 —— 海报放大、歌词范围增加、隐藏系统状态栏），
-  // 与其在 app.js 里再写一套 CSS，不如共用这一份，所以把入口暴露出去。
-  // 退出口径：用户说「随便一点就可以退出沉浸式」，所以不再区分是自动开的还是手点开的 ——
-  // 沉浸态下任何一次触摸/点击都直接退出（见 app.js 的 pfWake）。按钮在沉浸态里也一并藏掉，
-  // 反正点哪儿都能出来，留着反而是块多余的补丁。
-  // 封面 FLIP：布局一切换，封面除了变大还会横向挪位（普通态居中、沉浸态靠左），
-  // 位置跳变没法用 transition 补间 —— 「先闪一下再放大」闪的就是位置那一下。
-  // 做法：切布局前后各量一次 rect，用 transform 把封面"钉"回旧位置旧尺寸，
-  // 再下一帧放成 none，让位移和缩放一起补间。纯合成层，不重排。
-  // 起点 scale 是 <1（缩小显示），缩小时位图是下采样的，不会糊。
-  // 1.0.35 第八版：改用 Material Motion 的 **Fade Through**，不再补间任何几何。
-  // 前七版把「封面放大 + 歌词撑开 + 顶底栏收走」这一堆布局变化当成可以补间的量，
-  // 结果每补一处就冒一处：位置瞬移（FLIP 修）、整块上移 34px（padding 过渡修）、
-  // insets 在尾巴上弹（冻结修）、合成层撤销（transform identity 修）、歌词宽度
-  // max-width:none 让 transition 直接失效（修）……越修越碎。
-  // 根因就一句话：**布局重排不可补间**，折行、行高、居中位置都是重算出来的。
-  // Material 官方对「两个版式差异大的视图之间」给的答案就是 Fade Through：
-  // 旧画面压暗 → 换布局 → 新画面亮回来，全过程只动 opacity，纯合成层、零重排。
-  // 深色背景下这一下像"眨眼"，比任何一次跳帧都干净。
-  function fadeThrough(pf, run) {
-    // 第十五版：动画进行中又来一次切换，**排队**而不是硬切。
-    // 原来这里直接 run()，等于在淡入淡出跑到一半时把布局当场换掉 ——
-    // 用户说的"来回切换时画面奇怪地重构"就是这一下：没有淡场掩护，
-    // 封面从 196 直接跳成全屏、歌词从右栏跳成整屏，一帧之内面目全非。
-    if (pf.__mbFading) { pf.__mbPending = run; return; }
-    pf.__mbFading = true;
-    // 注意：**不能给 #player-full 本身降 opacity**。它平时的底色是半透明的
-    // （rgba(18,20,26,.12)），一降不透明度就会透出底下的曲目列表，
-    // 录帧抓到的是"列表和播放页叠成一张"（用户之前否掉的"溶镜"就是这个观感）。
-    //
-    // 第十五版的改法：不再去淡内容层（.pf-body 里带着整屏封面，一淡就要把
-    // 那张位图连同 blur 一起重新合成，实测每次切换必有一帧 50~120ms，全在 GPU 侧），
-    // 改成**一块纯色遮板盖上去**。遮板是单层纯色，opacity 动画成本可以忽略；
-    // 而布局切换、大图重绘这些重活全部发生在"遮板完全不透明"的那两帧里，看不见。
-    // 观感跟原来的"暗一下再亮回来"一致，只是这次真的暗得下去、也真的盖得住。
-    let shade = document.getElementById('pf-shade');
-    if (!shade) {
-      shade = document.createElement('div');
-      shade.id = 'pf-shade';
-      pf.insertBefore(shade, pf.firstChild);
-    }
-    // 第十五版二次修正：**不做满遮**。第一版盖到全不透明再撤，被用户判为
-    // "整屏刷的一下"，比原来的卡顿更抢眼。既然 GPU 那头的重绘已经靠
-    // "不淡内容层 + 关多余动画 + 层提升"解决了，这块遮板就只剩一个用处：
-    // 把封面从 196 跳成 1400 高的那一下压一压。所以只压到 0.55、进 55ms、出 140ms，
-    // 变成"轻轻一暗"，不再是一次黑屏。
-    shade.style.cssText = 'position:absolute;inset:0;z-index:9;pointer-events:none;' +
-      'background:#0a0c10;opacity:0;';
-    const finish = function () {
-      shade.style.transition = '';
-      shade.style.opacity = '0';
-      pf.__mbFading = false;
-      if (pf.__mbPending) {
-        const next = pf.__mbPending;
-        pf.__mbPending = null;
-        // 下一帧再跑，避免在同一个样式计算里套娃
-        requestAnimationFrame(function () { next(); });
-      }
-    };
-    shade.style.transition = 'opacity 55ms cubic-bezier(0.3, 0, 0.4, 1)';
-    shade.style.opacity = '0.55';
-    setTimeout(function () {
-      run();
-      // 强制同步回流，让新布局在遮着的这一帧里就位
-      void pf.offsetHeight;
-      // 再白等两帧：第一帧把新布局光栅化出来，第二帧确认它已经上屏，
-      // 然后才让遮板开始淡出 —— 否则重绘会跟淡出撞在一起，就是那一下"顿"。
-      requestAnimationFrame(function () {
-        requestAnimationFrame(function () {
-          shade.style.transition = 'opacity 140ms cubic-bezier(0.2, 0, 0.3, 1)';
-          shade.style.opacity = '0';
-          setTimeout(finish, 160);
-        });
-      });
-    }, 60);
-  }
-
-  function flipCover(pf, run) {
-    const ring = pf.querySelector('.pf-cover-ring');
-    if (!ring) { run(); return; }
-    const first = ring.getBoundingClientRect();
-    run();
-    const last = ring.getBoundingClientRect();
-    if (!first.width || !last.width) return;
-    const dx = first.left - last.left;
-    const dy = first.top - last.top;
-    const sx = first.width / last.width;
-    const sy = first.height / last.height;
-    if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5 && Math.abs(sx - 1) < 0.005 && Math.abs(sy - 1) < 0.005) return;
-    ring.style.transition = 'none';
-    ring.style.transformOrigin = 'top left';
-    ring.style.transform = 'translate(' + dx + 'px,' + dy + 'px) scale(' + sx + ',' + sy + ')';
-    // 强制回流把起点样式落地（这是 FLIP 的关键一步），然后同一帧里就换成终点 +
-    // 声明 transition —— 不再等 requestAnimationFrame，否则要白等一帧，
-    // 手感上是"点下去先愣一下才开始动"。
-    ring.getBoundingClientRect();
-    // will-change 让这张封面在动画前后都待在合成层上：不然 transform 一归零，
-    // 层提升被撤销、406px 大图要重新光栅化一次，就是那一下"海报闪"。
-    ring.style.willChange = 'transform';
-    ring.style.transition = 'transform 0.3s cubic-bezier(0.22, 0.61, 0.36, 1)';
-    // 终点写 translate(0,0) scale(1,1) 而不是 none：none 会把这个合成层撤销，
-    // 406px 的大封面要按新尺寸重新光栅化一次，那一下就是"海报闪"。
-    // 留着 identity 的 transform，层一直在，位图不用重做。
-    ring.style.transform = 'translate(0px, 0px) scale(1, 1)';
-    // 清理推迟到 720ms：420ms 处原生还会补推一次 insets，360ms 收工的话正好撞上去。
-    setTimeout(function () {
-      ring.style.transition = 'none';
-      ring.style.transformOrigin = '';
-      requestAnimationFrame(function () {
-        ring.style.transition = '';
-      });
-    }, 720);
-  }
-
-  function setImmersive(on) {
-    const pf = playerFullEl();
-    if (!pf) return;
-    // 状态已经到了就别再走一遍：重复调用会再拍一次快照、再放一遍动画，
-    // 表现出来就是用户说的「点了之后闪一下」/「五秒后二次放大」。
-    if (pf.classList.contains('pf-immo') === !!on) return;
-    // 刚切完这段时间里，任何 mousedown/touchstart/mousemove 都不该被当成「用户要退出」——
-    // 点按钮那一下本身就会往 #player-full 冒泡，不拦住的话"进沉浸"和"退出沉浸"背靠背各跑一次。
-    IMMO_GUARD_UNTIL = Date.now() + 700;
-    try {
-      pf.querySelectorAll('[data-vt-ghost]').forEach(function (n) { n.remove(); });
-    } catch (e) {}
-    // 拍快照之前先在原位置铺一张「封面底片」：
-    // View Transition 会把 .pf-cover-ring（带 view-transition-name 的那个）从旧画面里抠掉、
-    // 换成独立的快照层，可快照层真正上屏要晚一两帧 —— 录屏 f05 抓到的就是这中间"封面整块空掉"
-    // 的一帧，用户说的「点一下海报闪一下」就是它。这张底片挂在 .pf-cover-col 上（没有名字，
-    // 会进旧快照），apply 里立刻删掉，所以只补旧画面、不会在新画面里多出一个封面。
-    const apply = function () {
-      // 进沉浸时把当时的系统栏 insets 冻住：之后原生收起状态栏会连推几次 insets
-      // （0 → 34 → 0），留白跟着变，封面和歌词就整块上下漂，表现出来就是"切过去又闪一下"。
-      // 冻在这里，沉浸全程的外层留白恒定，状态栏让出来的空间由环境色背景填着。
-      try {
-        if (on) {
-          const rootCS = getComputedStyle(document.documentElement);
-          const freeze = function (name) {
-            const v = rootCS.getPropertyValue(name).trim() || '0px';
-            pf.style.setProperty(name + '-frozen', v);
-          };
-          freeze('--mb-top');
-          freeze('--mb-left');
-          freeze('--mb-right');
-        } else {
-          // 退出时别立刻解冻：这会儿系统栏正在弹回来，insets 会在 0 和 34 之间跳两次，
-          // 立刻解冻就是又漂一下。等它稳定（600ms）再交还给 --mb-*。
-          setTimeout(function () {
-            pf.style.removeProperty('--mb-top-frozen');
-            pf.style.removeProperty('--mb-left-frozen');
-            pf.style.removeProperty('--mb-right-frozen');
-          }, 600);
-        }
-      } catch (e) {}
-      pf.classList.toggle('pf-immo', !!on);
-      const btn = document.getElementById('mb-pf-fs');
-      if (btn) {
-        btn.classList.toggle('on', !!on);
-        // 1.0.38：这颗键已经是「返回列表」，不再随沉浸态换图标/文案
-        btn.title = '返回列表';
-      }
-      // 连系统状态栏一起收起来才是真沉浸；失败也不影响页面内的沉浸布局
-      try { nativeCall('setImmersiveBars', { on: !!on }).catch(function () {}); } catch (e) {}
-      // 系统栏隐藏/恢复会改 insets，让原生再推一次留白，避免下一屏顶到状态栏底下。
-      // 必须等溶镜跑完（0.2s）再推 —— 原来 260ms 正好卡在动画尾巴上，会额外插一次整页重排，
-      // 观感就是"化过去了又顿一下"。
-      setTimeout(function () { try { pullInsets(); } catch (e) {} }, 420);
-    };
-    // 1.0.35 第八版：见上面 fadeThrough 的注释 —— 不再补间几何，整体暗一下再亮回来。
-    if (pf.hidden) { apply(); return; }
-    fadeThrough(pf, apply);
-  }
-
-  // 说明：为了填 View Transition 捕获期那 40ms 的封面空洞，曾经在这里塞过一张 fixed 的"封面底片"。
-  // 实测三次都补不上（旧快照拍的是"元素已被提走"的合成结果，后插的 DOM 赶不上），
-  // 最后改成不做共享元素、整页溶镜，这段就删了。详见 README 的「三之四」。
 
   // 1.0.38：播放页的「外层留白钉死」。
   // 打开播放页时把当时的系统栏留白（--mb-top 等）拍一张快照钉住，整个播放页生命周期内
@@ -2566,231 +2369,6 @@
   };
   try { window.__mbAutoHideBars = autoHideBars; } catch (e) {}
 
-  // app.js 的 pfSleep / pfWake 通过这两个口子驱动静置沉浸（见 1.0.35 说明）
-  try {
-    window.__mbImmersive = {
-      is: isImmersive,
-      // 刚切换完的 700ms 内，pfWake 不该把沉浸态收回去（点按钮那一下的鼠标/触摸事件会漏过来）
-      justToggled: function () { return Date.now() < IMMO_GUARD_UNTIL; },
-      enter: function () {
-        if (isImmersive()) return;
-        setImmersive(true);
-      },
-      leave: function () {
-        if (!isImmersive()) return;
-        setImmersive(false);
-      }
-    };
-  } catch (e) {}
-
-  // 1.0.35 第八版：沉浸态的环境色背景。
-  // 把当前封面图本身做成一个铺满整屏、强模糊、压暗的层，挂在 #player-full 的最底下。
-  // 切歌时封面 <img> 的 src 会变，用 MutationObserver 跟着换，不用改任何渲染逻辑。
-  function installAmbient() {
-    const pf = playerFullEl();
-    if (!pf) return;
-    let el = document.getElementById('pf-ambient');
-    if (!el) {
-      el = document.createElement('div');
-      el.id = 'pf-ambient';
-      pf.insertBefore(el, pf.firstChild);
-    }
-    const sync = function () {
-      const img = pf.querySelector('#pf-cover img');
-      const src = (img && (img.getAttribute('src') || img.currentSrc)) || '';
-      // 竖屏沉浸态那张小缩略图跟着同一份 src 走（只在 portrait + pf-immo 下显示）。
-      // 放在上面那个 early-return 之前：环境色层已经是这张图时也要把缩略图补上。
-      const mini = document.getElementById('pf-meta-mini');
-      if (mini && src && mini.getAttribute('data-src') !== src) {
-        mini.setAttribute('data-src', src);
-        mini.style.backgroundImage = 'url("' + src + '")';
-      }
-      if (!src || el.getAttribute('data-src') === src) return;
-      el.setAttribute('data-src', src);
-      el.style.backgroundImage = 'url("' + src + '")';
-    };
-    sync();
-    const host = pf.querySelector('#pf-cover');
-    if (host && host.__mbAmbientObserver !== true) {
-      host.__mbAmbientObserver = true;
-      try {
-        new MutationObserver(sync).observe(host, {
-          childList: true,
-          subtree: true,
-          attributes: true,
-          attributeFilter: ['src']
-        });
-      } catch (e) {}
-    }
-  }
-
-  // ===== 沉浸态海报下方的基础播放控制（1.0.35 第十三版，用户要求）=====
-  // 只做四个：随机、上一首、播放/暂停、下一首。
-  // 为什么不直接复用 .pf-center 那排按钮：它在 .pf-bottom 里，而 .pf-bottom 在沉浸态
-  // 是 `opacity:0` —— 父级的 opacity 子元素没法覆盖，硬要显示就得把整条底栏的
-  // 透明度改回去，进度条/音量/收藏全都会跟着冒出来。
-  //
-  // 播放/暂停的图标**纯 CSS 切换**（跟 #player-full.playing 走），不需要 JS 同步；
-  // 点击一律转发给原按钮（#pf-prev / #pf-play / #pf-next）的 click，
-  // 这样按钮上的所有既有逻辑（切歌、MediaSession、通知栏）原样生效。
-  const IMMO_ICON = {
-    prev: '<svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h2v14H6zM20 5v14L9.5 12z"/></svg>',
-    next: '<svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M16 5h2v14h-2zM4 5v14l10.5-7z"/></svg>',
-    play: '<svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l13-7.5z"/></svg>',
-    pause: '<svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M6.5 4.5h4v15h-4zM13.5 4.5h4v15h-4z"/></svg>',
-    shuffle: '<svg viewBox="0 0 24 24" fill="none">'
-      + '<path d="M3 6.6h3.6c1.5 0 2.9.8 3.7 2l4.1 6.9c.8 1.2 2.2 2 3.7 2h1.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>'
-      + '<path d="M3 17.5h3.6c1.5 0 2.9-.8 3.7-2l4.1-6.9c.8-1.2 2.2-2 3.7-2h1.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>'
-      + '<path d="M17.6 4.1 20.1 6.6 17.6 9.1" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>'
-      + '<path d="M17.6 14.9 20.1 17.4 17.6 19.9" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>'
-      + '</svg>'
-  };
-
-  function syncImmoShuffle() {
-    const b = document.getElementById('pf-immo-shuffle');
-    if (!b) return;
-    let on = false;
-    try { on = (typeof S !== 'undefined' && S.mode === 'shuffle'); } catch (e) {}
-    b.classList.toggle('on', on);
-  }
-
-  function installImmoControls() {
-    const pf = playerFullEl();
-    const col = pf && pf.querySelector('.pf-cover-col');
-    if (!col) return;
-    if (!document.getElementById('pf-immo-ctl')) {
-      const box = document.createElement('div');
-      box.id = 'pf-immo-ctl';
-      // 1.0.37：末尾加了「译」。随机键是绝对定位抽出流的，所以真正占位的是
-      // 上一首 / 播放 / 下一首 / 译 四颗 —— 左边补一个等宽隐形占位，播放键才还是中线。
-      box.innerHTML =
-        '<span class="pf-immo-btn pf-immo-spacer" aria-hidden="true"></span>' +
-        '<button class="pf-immo-btn" id="pf-immo-shuffle" title="随机播放">' + IMMO_ICON.shuffle + '</button>' +
-        '<button class="pf-immo-btn" id="pf-immo-prev" title="上一首">' + IMMO_ICON.prev + '</button>' +
-        '<button class="pf-immo-btn pf-immo-play" id="pf-immo-play" title="播放/暂停">' +
-          '<span class="i-play">' + IMMO_ICON.play + '</span>' +
-          '<span class="i-pause">' + IMMO_ICON.pause + '</span>' +
-        '</button>' +
-        '<button class="pf-immo-btn" id="pf-immo-next" title="下一首">' + IMMO_ICON.next + '</button>' +
-        '<button class="pf-immo-btn pf-immo-trans" id="pf-immo-trans" title="显示翻译" aria-pressed="false">译</button>';
-      col.appendChild(box);
-
-      // 点击一律 stopPropagation：不拦的话会冒到 #player-full 上触发 pfWake，
-      // 表现就是「点一下播放，画面自己跳出沉浸态」（跟 #mb-pf-fs 当年同一个坑）。
-      const forward = function (selfId, targetId) {
-        const b = box.querySelector('#' + selfId);
-        if (!b) return;
-        b.addEventListener('click', function (e) {
-          e.stopPropagation();
-          const t = document.getElementById(targetId);
-          if (t) t.click();
-        });
-        ['pointerdown', 'mousedown', 'touchstart', 'touchend', 'mousemove'].forEach(function (ev) {
-          b.addEventListener(ev, function (e) { e.stopPropagation(); }, { passive: true });
-        });
-      };
-      forward('pf-immo-prev', 'pf-prev');
-      forward('pf-immo-play', 'pf-play');
-      forward('pf-immo-next', 'pf-next');
-
-      // 「译」：直接调 app.js 暴露的 togglePFTrans，两颗译键共用同一份状态和渲染逻辑
-      const trBtn = box.querySelector('#pf-immo-trans');
-      if (trBtn) {
-        trBtn.addEventListener('click', function (e) {
-          e.stopPropagation();
-          try { if (typeof window.togglePFTrans === 'function') window.togglePFTrans(); } catch (err) {}
-        });
-        ['pointerdown', 'mousedown', 'touchstart', 'touchend', 'mousemove'].forEach(function (ev) {
-          trBtn.addEventListener(ev, function (e) { e.stopPropagation(); }, { passive: true });
-        });
-        // 节点是后插进来的，应用启动时那次 sync 没赶上，这里补一次状态
-        try { if (typeof window.syncPFTransBtns === 'function') window.syncPFTransBtns(); } catch (err) {}
-      }
-
-      // 随机：不是无脑切到 shuffle，而是「开/关」——
-      // 已经是随机就切回列表循环，不是就一路 cycleMode 到随机。
-      // cycleMode 里带 toast，中间那几跳先把它静音，最后只播一条结果。
-      const sh = box.querySelector('#pf-immo-shuffle');
-      sh.addEventListener('click', function (e) {
-        e.stopPropagation();
-        try {
-          const target = (typeof S !== 'undefined' && S.mode === 'shuffle') ? 'list' : 'shuffle';
-          const realToast = window.toast;
-          window.toast = function () {};
-          try {
-            let guard = 0;
-            while (typeof S !== 'undefined' && S.mode !== target && guard++ < 5) cycleMode();
-          } finally {
-            window.toast = realToast;
-          }
-          if (typeof realToast === 'function') {
-            realToast('播放模式：' + (target === 'shuffle' ? '随机播放' : '列表循环'));
-          }
-        } catch (err) {}
-        syncImmoShuffle();
-      });
-      ['pointerdown', 'mousedown', 'touchstart', 'touchend', 'mousemove'].forEach(function (ev) {
-        sh.addEventListener(ev, function (e) { e.stopPropagation(); }, { passive: true });
-      });
-
-      // 普通态那排按钮里改了模式，也把这里的随机高亮跟上
-      const modeBtn = document.getElementById('pf-mode');
-      if (modeBtn) modeBtn.addEventListener('click', function () { setTimeout(syncImmoShuffle, 0); });
-    }
-
-    // 1.0.37：左列补齐「进度 / 收藏 + 音量」，让海报这一栏从封面一直铺到屏幕底，
-    // 跟右边整屏歌词在纵向重量上对齐。进度在上、播放键居中、收藏和音量贴底。
-    // 两个节点都用 absolute（top:100%，挂在封面列下沿），不参与 .pf-cover-col 的
-    // 尺寸计算，封面位置原样不动 —— 跟 #pf-immo-ctl 当年同一个理由。
-    if (!document.getElementById('pf-immo-seek')) {
-      const sk = document.createElement('div');
-      sk.id = 'pf-immo-seek';
-      sk.innerHTML =
-        '<span class="pis-cur">0:00</span>' +
-        '<div class="pis-track"><div class="pis-fill"></div><div class="pis-knob"></div></div>' +
-        '<span class="pis-dur">0:00</span>';
-      col.appendChild(sk);
-    }
-    if (!document.getElementById('pf-immo-foot')) {
-      const ft = document.createElement('div');
-      ft.id = 'pf-immo-foot';
-      ft.innerHTML =
-        '<button class="pf-immo-mini" id="pf-immo-fav" title="收藏">' +
-          '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round">' +
-          '<path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>' +
-          '</svg>' +
-        '</button>' +
-        '<input type="range" id="pf-immo-vol" min="0" max="100" step="1" value="70" title="音量">';
-      col.appendChild(ft);
-    }
-    // 逻辑交给 app.js（audio 和 S 都在那边）；节点刚插进来，等一拍再绑
-    (function wireImmoExtras(tries) {
-      const hooks = window.__mbImmoHooks;
-      if (hooks) {
-        const sk = document.getElementById('pf-immo-seek');
-        if (sk) hooks.seek(sk);
-        const iv = document.getElementById('pf-immo-vol');
-        if (iv) hooks.volume(iv);
-        const fb = document.getElementById('pf-immo-fav');
-        if (fb) hooks.fav(fb);
-        // 绑定的这一刻读到的还是旧状态，让 app.js 那边按当前曲目重刷一次
-        try { if (typeof updatePFFavBtn === 'function') updatePFFavBtn(); } catch (e) {}
-        try { if (typeof applyVolume === 'function') applyVolume(); } catch (e) {}
-        return;
-      }
-      if (tries > 0) setTimeout(function () { wireImmoExtras(tries - 1); }, 200);
-    })(6);
-
-    syncImmoShuffle();
-    // 进入沉浸、切歌、暂停播放都会改 #player-full 的 class，顺手同步一次高亮
-    if (pf && pf.__mbImmoCtlObserver !== true) {
-      pf.__mbImmoCtlObserver = true;
-      try {
-        new MutationObserver(syncImmoShuffle).observe(pf, { attributes: true, attributeFilter: ['class'] });
-      } catch (e) {}
-    }
-  }
-
   function installPosterFs() {
     const ctl = document.querySelector('#player-full .pf-controls');
     if (!ctl) return;
@@ -2801,8 +2379,7 @@
     btn.className = 'pf-ctl mb-fs-btn';
     btn.id = 'mb-pf-fs';
     btn.title = '返回列表';
-    btn.innerHTML = FS_SVG_CLOSE;
-    // 1.0.37：海报页已经被沉浸页吃掉，这颗键不再切换布局，直接收起播放页回列表。
+    btn.innerHTML = FS_SVG_BACK;
     btn.addEventListener('click', function (e) {
       e.stopPropagation();
       try {
@@ -2810,22 +2387,12 @@
       } catch (err) {}
     });
     // 这颗按钮的按下/触摸事件不能冒到 #player-full —— 那边绑着 pfWake，
-    // 一冒上去就是「刚进沉浸立刻被自己这一下点醒」，画面连闪两次。
+    // 冒上去等于刚点完返回、同一下又把自己唤醒一次。
     ['pointerdown', 'mousedown', 'touchstart', 'touchend', 'mousemove'].forEach(function (ev) {
       btn.addEventListener(ev, function (e) { e.stopPropagation(); }, { passive: true });
     });
     box.appendChild(btn);
     ctl.insertBefore(box, ctl.firstChild);
-    // 播放页被关掉（点返回 / 侧滑 / 这颗收起键）时把沉浸态复位，
-    // 下次打开交给 openPlayerFull 重新按当前布局进
-    const pf = playerFullEl();
-    if (pf) {
-      try {
-        new MutationObserver(function () {
-          if (pf.hidden) setImmersive(false);
-        }).observe(pf, { attributes: true, attributeFilter: ['hidden', 'class'] });
-      } catch (err) {}
-    }
   }
 
   function boot() {
@@ -2866,18 +2433,10 @@
     installRowCovers();
     setTimeout(installRowCovers, 800);
     setTimeout(installRowCovers, 2500);
-    // 播放页全屏沉浸按钮（1.0.14）
+    // 播放页左下角的「返回列表」键（1.0.14 起，1.0.38 已经是唯一一颗返回键）
     installPosterFs();
     setTimeout(installPosterFs, 800);
     setTimeout(installPosterFs, 2500);
-    // 沉浸态的环境色背景（1.0.35 第八版）：封面放大虚化铺满整屏
-    installAmbient();
-    setTimeout(installAmbient, 800);
-    setTimeout(installAmbient, 2500);
-    // 沉浸态海报下方的基础播放控制（1.0.35 第十三版）
-    installImmoControls();
-    setTimeout(installImmoControls, 800);
-    setTimeout(installImmoControls, 2500);
     // 左下角缩略封面「点即出图」（1.0.19）+ 长按重抓封面（1.0.20）
     installFooterCoverFast();
     setTimeout(installFooterCoverFast, 600);

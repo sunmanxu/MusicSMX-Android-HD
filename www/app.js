@@ -5622,8 +5622,6 @@ audio.addEventListener('timeupdate', () => {
     $('pf-cur').textContent = fmtTime(audio.currentTime);
     $('pf-seek-fill').style.width = (r * 100) + '%';
     $('pf-seek-knob').style.left = (r * 100) + '%';
-    // 沉浸态左列的镜像进度条（暂停时 timeupdate 不来，靠 updatePlayerFull 补刷）
-    syncImmoSeekBar();
     updatePFLyricsHighlight();
   }
   updateMediaSessionPosition();
@@ -5675,13 +5673,6 @@ function applyVolume() {
   if (pf && pf.open) {
     $('pf-volume').value = S.muted ? 0 : Math.round(S.volume * 100);
     $('pf-vol-wave').style.display = (S.muted || S.volume === 0) ? 'none' : '';
-  }
-  // 同步沉浸态左列的镜像音量条（bridge.js 建的，可能还没插进来）
-  const ivol = document.getElementById('pf-immo-vol');
-  if (ivol) {
-    const v = S.muted ? 0 : Math.round(S.volume * 100);
-    ivol.value = v;
-    ivol.style.setProperty('--vol', v + '%');
   }
   // 托盘小窗的音量滑轨要跟着主界面（含静音）一起变
   reportPlayerState();
@@ -5936,10 +5927,7 @@ function openPlayerFull() {
   // 1.0.38：把这一刻的系统栏留白钉死整个播放页生命周期 —— 之后系统状态栏收/放
   // 都不再影响 padding，画面不会因为收栏而上下跳 34px。
   try { if (window.__mbInsetsFreeze) window.__mbInsetsFreeze.apply(); } catch (e) {}
-  // 沉浸态暂时下线，打开播放页回到海报页（专辑页）。
-  // 沉浸那套（bridge.js 的 __mbImmersive + #pf-immo-* 控件）代码全留着，
-  // 真要在打开时进沉浸，把下面这行的注释还原即可。
-  // try { if (window.__mbImmersive) window.__mbImmersive.enter(); } catch (e) {}
+  // 1.0.38：沉浸态整套已删除，打开播放页就是海报页（专辑页）。
   $('player-full').hidden = false;
   document.body.style.overflow = 'hidden';
   // 初始化歌词行间距（按「真正有内容的列数」选单/双间距）
@@ -6051,19 +6039,10 @@ function pfSleep() {
 function pfWake() {
   const el = $('player-full');
   if (!el || !pf.open) return;
-  // 刚点完全屏按钮的 700ms 内不放行「退出」：那一下的 mouse/touch 事件会顺着冒泡跑到
-  // #player-full，不拦住就是「进沉浸 → 立刻被同一指唤醒 → 退出」，用户看到海报闪一下，
-  // 然后又等 5 秒被静置重新放大。注意计时器该重置还是要重置，否则静置会提前到点。
-  let guarded = false;
-  try {
-    guarded = !!(window.__mbImmersive && window.__mbImmersive.justToggled && window.__mbImmersive.justToggled());
-  } catch (e) {}
-  if (!guarded) {
-    el.classList.remove('idle');
-    document.body.classList.remove('pf-idle');
-    // 1.0.38：唤醒时把静置收起来的系统状态栏放回来
-    try { if (window.__mbAutoHideBars) window.__mbAutoHideBars.set(false); } catch (e) {}
-  }
+  el.classList.remove('idle');
+  document.body.classList.remove('pf-idle');
+  // 1.0.38：唤醒时把静置收起来的系统状态栏放回来
+  try { if (window.__mbAutoHideBars) window.__mbAutoHideBars.set(false); } catch (e) {}
   clearTimeout(pfIdleTimer);
   pfIdleTimer = setTimeout(pfSleep, PF_IDLE_MS);
 }
@@ -6073,23 +6052,6 @@ function pfWake() {
   $('player-full').addEventListener(ev, pfWake, { passive: true });
 });
 
-// ---------- 沉浸态里点歌词 = 退出沉浸，不跳进度 ----------
-// 坑：唤醒是绑在 #player-full 的 touchstart/mousedown 上的（冒泡阶段），
-// 而"点歌词跳进度"是歌词行自己的 click。手指按下的那一瞬间 pfWake 已经把 pf-immo 摘掉了，
-// 于是等 click 跑到歌词行时 isImmersive() 早就 false —— 光在 click 里判断状态是拦不住的。
-// 所以在 capture 阶段（比任何冒泡都早）先记一笔"这一下是从沉浸态开始的"，click 里再看这笔账。
-let pfImmoTapAt = 0;
-['pointerdown', 'touchstart', 'mousedown'].forEach(ev => {
-  document.addEventListener(ev, function () {
-    let inside = false;
-    try { inside = !!(window.__mbImmersive && window.__mbImmersive.is()); } catch (e) {}
-    pfImmoTapAt = inside ? Date.now() : 0;
-  }, { capture: true, passive: true });
-});
-function immoTapShouldSkipSeek() {
-  // 700ms 窗口：够覆盖"按下 → 抬手 → click"这一整下，又不至于把下一次正常点击吃掉
-  return !!pfImmoTapAt && Date.now() - pfImmoTapAt < 700;
-}
 document.addEventListener('keydown', (e) => {
   if (pf.open) pfWake();
   // F11 / Ctrl+F 切换沉浸全屏（真全屏，隐藏系统标题栏）
@@ -6230,36 +6192,10 @@ function updatePFFavBtn() {
   pfFavBtn.innerHTML = faved
     ? '<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>'
     : '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>';
-  // 沉浸态左列那颗小心心跟着一起变（bridge.js 建的镜像按钮）
-  const immoFav = document.getElementById('pf-immo-fav');
-  if (immoFav) {
-    immoFav.classList.toggle('faved', faved);
-    immoFav.title = pfFavBtn.title;
-    immoFav.innerHTML = pfFavBtn.innerHTML;
-  }
 }
-
-// 沉浸态左列那段进度：把 audio 的状态写到 bridge 建的镜像条上。
-// timeupdate 100ms 一次；暂停、切歌、刚打开播放页时它不来，
-// 所以 updatePlayerFull 里也调一次，进场不会停在 0:00。
-function syncImmoSeekBar() {
-  const iseek = document.getElementById('pf-immo-seek');
-  if (!iseek || iseek.classList.contains('seeking')) return;
-  const d = audio.duration;
-  const ok = isFinite(d) && d > 0;
-  const r = ok ? (audio.currentTime / d) : 0;
-  iseek.style.setProperty('--immo-prog', (r * 100).toFixed(3) + '%');
-  const ic = iseek.querySelector('.pis-cur');
-  if (ic) ic.textContent = fmtTime(audio.currentTime || 0);
-  const idur = iseek.querySelector('.pis-dur');
-  if (idur) idur.textContent = ok ? fmtTime(d) : '0:00';
-}
-window.syncImmoSeekBar = syncImmoSeekBar;
 
 function updatePlayerFull() {
   if (!pf.open || S.current < 0) return;
-  // 暂停状态下 timeupdate 不来，进场/切歌时得自己刷一次左列进度条
-  syncImmoSeekBar();
   const t = S.tracks[S.current];
   // 标题 + 音质标记
   const pfTitle = $('pf-title');
@@ -6617,9 +6553,17 @@ function renderPFLyricsSingle(container, lines, mode, showTrans) {
       tl.textContent = tx;
       div.appendChild(tl);
     }
+    // 1.0.38：单击不再跳转 —— 平板上单指点到某句太容易误触，改成双击才 seek。
+    // 单击什么都不做；320ms 内的第二下才算数。
+    let lastTap = 0;
     div.addEventListener('click', function () {
-      if (immoTapShouldSkipSeek()) return;
-      pfSeekTo(parseFloat(this.dataset.t));
+      const now = Date.now();
+      if (now - lastTap < 320) {
+        lastTap = 0;
+        pfSeekTo(parseFloat(this.dataset.t));
+      } else {
+        lastTap = now;
+      }
     });
     frag.appendChild(div);
   });
@@ -6681,7 +6625,6 @@ function renderPFLyricsColumns(container, lines, modes) {
       row.appendChild(cell);
     });
     row.addEventListener('click', function () {
-      if (immoTapShouldSkipSeek()) return;
       pfSeekTo(parseFloat(this.dataset.t));
     });
     frag.appendChild(row);
@@ -6697,7 +6640,7 @@ function renderPFLyricsColumns(container, lines, modes) {
 // 更新两颗「译」键的状态（普通态控制栏一颗、沉浸态一颗；整首没有翻译时置灰）
 function updatePFLyricModeButtons(lines) {
   const hasTrans = (lines || []).some(line => line.ttext && line.ttext.trim());
-  ['pf-trans-toggle', 'pf-immo-trans'].forEach(id => {
+  ['pf-trans-toggle'].forEach(id => {
     const btn = $(id);
     if (!btn) return;
     btn.classList.toggle('no-lyrics', !hasTrans);
@@ -6735,7 +6678,7 @@ function applyLyricSpacing(cols) {
 // 同步两颗「译」键（普通态 + 沉浸态）的选中态 + 行间距变量
 function syncPFLyricModeButtons() {
   const on = pf.lyricModes.includes('trans');
-  ['pf-trans-toggle', 'pf-immo-trans'].forEach(id => {
+  ['pf-trans-toggle'].forEach(id => {
     const btn = $(id);
     if (!btn) return;
     btn.classList.toggle('active', on);
@@ -6985,90 +6928,6 @@ $('pf-mute').addEventListener('click', () => {
   saveConfig();
 });
 
-// ---- 沉浸态左列：进度 / 音量 / 收藏 的镜像控件 ----
-// 节点由 native/bridge.js 的 installImmoControls 建（跟那排播放键同一处），
-// 逻辑留在这儿 —— 只有 app.js 手里有 audio、S、applyVolume、saveConfig。
-// 不做第二份状态：读写全走 S / audio，再由 timeupdate、applyVolume、
-// updatePFFavBtn 反过来刷新，所以左列和底部栏永远同一份数据。
-window.__mbImmoHooks = {
-  // 进度：拖动时只写 audio.currentTime，timeupdate 会自己把两边刷新
-  seek: function (root) {
-    if (!root || root.__bound) return;
-    root.__bound = true;
-    const track = root.querySelector('.pis-track');
-    if (!track) return;
-    let dragging = false;
-    const seekTo = function (e) {
-      const r = track.getBoundingClientRect();
-      if (!r.width || !isFinite(audio.duration) || audio.duration <= 0) return;
-      const ratio = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
-      audio.currentTime = ratio * audio.duration;
-      root.style.setProperty('--immo-prog', (ratio * 100).toFixed(3) + '%');
-    };
-    track.addEventListener('pointerdown', function (e) {
-      e.stopPropagation();
-      dragging = true;
-      root.classList.add('seeking');
-      try { track.setPointerCapture(e.pointerId); } catch (err) {}
-      seekTo(e);
-    });
-    track.addEventListener('pointermove', function (e) {
-      if (!dragging) return;
-      e.stopPropagation();
-      seekTo(e);
-    });
-    const stop = function (e) {
-      if (!dragging) return;
-      dragging = false;
-      if (e && e.stopPropagation) e.stopPropagation();
-      root.classList.remove('seeking');
-    };
-    track.addEventListener('pointerup', stop);
-    track.addEventListener('pointercancel', stop);
-    // 点条子周围（时间文字、两端留白）不该把事件冒到 #player-full —— 那是「退出沉浸」
-    ['mousedown', 'touchstart', 'click'].forEach(function (ev) {
-      root.addEventListener(ev, function (e) { e.stopPropagation(); }, { passive: true });
-    });
-  },
-
-  // 音量：滑块本身就是 input[type=range]，跟 #pf-volume 写同一套 S.volume
-  volume: function (el) {
-    if (!el || el.__bound) return;
-    el.__bound = true;
-    const paint = function () {
-      const v = S.muted ? 0 : Math.round(S.volume * 100);
-      el.value = v;
-      el.style.setProperty('--vol', v + '%');
-    };
-    paint();
-    el.addEventListener('input', function (e) {
-      e.stopPropagation();
-      S.volume = parseInt(e.target.value, 10) / 100;
-      S.muted = false;
-      applyVolume();
-      saveConfig();
-      el.style.setProperty('--vol', e.target.value + '%');
-    });
-    ['pointerdown', 'mousedown', 'touchstart', 'click', 'pointermove'].forEach(function (ev) {
-      el.addEventListener(ev, function (e) { e.stopPropagation(); }, { passive: true });
-    });
-  },
-
-  // 收藏：不自己算 isFavorite，直接转发给真实的 #pf-fav，
-  // 收藏逻辑、toast、徽章刷新全走上游那一份，左列只负责显示
-  fav: function (btn) {
-    if (!btn || btn.__bound) return;
-    btn.__bound = true;
-    btn.addEventListener('click', function (e) {
-      e.stopPropagation();
-      const real = document.getElementById('pf-fav');
-      if (real) real.click();
-    });
-    ['pointerdown', 'mousedown', 'touchstart', 'click'].forEach(function (ev) {
-      btn.addEventListener(ev, function (e) { e.stopPropagation(); }, { passive: true });
-    });
-  }
-};
 $('search').addEventListener('input', (e) => {
   // 从空到非空才算「进入搜索」这一级，避免每敲一个字都塞一条历史
   if (!S.keyword && e.target.value) pushNav();
