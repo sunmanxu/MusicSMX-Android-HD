@@ -2523,38 +2523,45 @@
   // 实测三次都补不上（旧快照拍的是"元素已被提走"的合成结果，后插的 DOM 赶不上），
   // 最后改成不做共享元素、整页溶镜，这段就删了。详见 README 的「三之四」。
 
-  // 1.0.38：播放页静置（idle）时连系统状态栏一起收起来，整屏只剩封面和歌词。
-  // 收之前先把当前 insets 冻住 —— 否则 --mb-top 从 34 掉到 0，整个画面会往上跳一截，
-  // 用户看到的就是"淡出的一瞬间整页弹了一下"。冻结值等于隐藏前的真实值，所以内容纹丝不动。
+  // 1.0.38：播放页的「外层留白钉死」。
+  // 打开播放页时把当时的系统栏留白（--mb-top 等）拍一张快照钉住，整个播放页生命周期内
+  // padding 都读冻结值。这样无论状态栏是收起还是弹回，画面纹丝不动。
+  // 不钉的话 idle 收栏那一下 --mb-top 从 34 掉到 0，整页先上跳 34px 再回来 ——
+  // 真机逐帧采样抓到的正是这一帧，用户看到的就是"闪一下"。
+  const insetsFreeze = {
+    apply: function () {
+      const pf = playerFullEl();
+      if (!pf) return;
+      try {
+        const cs = getComputedStyle(document.documentElement);
+        ['--mb-top', '--mb-bottom', '--mb-left', '--mb-right'].forEach(function (n) {
+          pf.style.setProperty(n + '-frozen', cs.getPropertyValue(n).trim() || '0px');
+        });
+        pf.classList.add('pf-insets-frozen');
+      } catch (e) {}
+    },
+    clear: function () {
+      const pf = playerFullEl();
+      if (!pf) return;
+      try {
+        pf.classList.remove('pf-insets-frozen');
+        ['--mb-top', '--mb-bottom', '--mb-left', '--mb-right'].forEach(function (n) {
+          pf.style.removeProperty(n + '-frozen');
+        });
+      } catch (e) {}
+    }
+  };
+  try { window.__mbInsetsFreeze = insetsFreeze; } catch (e) {}
+
+  // 静置（idle）时把系统状态栏也收起来，整屏只剩封面和歌词。
+  // 这里只管系统栏本身 —— 留白已经由上面的 insetsFreeze 全局钉死，不用再临时冻一次。
   const autoHideBars = {
     cur: false,
     set: function (on) {
       on = !!on;
       if (on === autoHideBars.cur) return;
       autoHideBars.cur = on;
-      const pf = playerFullEl();
-      try {
-        if (on && pf) {
-          const rootCS = getComputedStyle(document.documentElement);
-          ['--mb-top', '--mb-left', '--mb-right'].forEach(function (n) {
-            const v = rootCS.getPropertyValue(n).trim() || '0px';
-            pf.style.setProperty(n + '-frozen', v);
-          });
-        }
-      } catch (e) {}
       try { nativeCall('setImmersiveBars', { on: on }).catch(function () {}); } catch (e) {}
-      if (!on) {
-        // 状态栏弹回来时原生会连推几次 insets（0 → 34 → 0），立刻解冻就会漂一下，等它稳
-        setTimeout(function () {
-          try {
-            if (!autoHideBars.cur && pf) {
-              pf.style.removeProperty('--mb-top-frozen');
-              pf.style.removeProperty('--mb-left-frozen');
-              pf.style.removeProperty('--mb-right-frozen');
-            }
-          } catch (e) {}
-        }, 600);
-      }
     }
   };
   try { window.__mbAutoHideBars = autoHideBars; } catch (e) {}

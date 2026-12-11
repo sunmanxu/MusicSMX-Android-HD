@@ -2328,13 +2328,18 @@ textarea {
    两颗都在既占地方又容易点错。 */
 #player-full .pf-back-btn { display: none !important; }
 
-/* 静置（idle，5 秒无操作）时系统状态栏被原生收起，外层留白改用冻结值 ——
-   冻结值就是收起前的真实 insets，所以画面纹丝不动，只是那一条被背景吃掉。 */
-#player-full.idle {
-  padding-top: calc(var(--mb-top-frozen, var(--mb-top, env(safe-area-inset-top, 0px))) + var(--mb-extra-top, 0px));
-  padding-left: var(--mb-left-frozen, var(--mb-left, env(safe-area-inset-left, 0px)));
-  padding-right: var(--mb-right-frozen, var(--mb-right, env(safe-area-inset-right, 0px)));
+/* 播放页外层留白钉死：打开时拍一次快照，之后系统状态栏收也好放也好都不影响布局。
+   不钉的话 idle 收栏那一下 --mb-top 从 34 掉到 0，整页先上跳 34px 再弹回来 = 闪一下。 */
+#player-full.pf-insets-frozen {
+  padding-top: calc(var(--mb-top-frozen, 0px) + var(--mb-extra-top, 0px));
+  padding-right: var(--mb-right-frozen, 0px);
+  padding-bottom: var(--mb-bottom-frozen, 0px);
+  padding-left: var(--mb-left-frozen, 0px);
 }
+
+/* 海报尺寸固定：静置时不再叠 1.03 倍呼吸放大（桌面版 style.css 里那条 .idle 规则）。
+   收起按钮的时候海报一动不动，才不会有"缩了一下又涨回来"的感觉。 */
+#player-full.idle .pf-cover-ring { transform: none; }
 
 @media (orientation: landscape) {
   /* 歌词区：原来 max-width 卡在 44vw（真机 536）导致右侧空一大片，

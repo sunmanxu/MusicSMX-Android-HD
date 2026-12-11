@@ -5933,7 +5933,10 @@ $('empty-state').addEventListener('click', () => $('sidebar-add-folder').click()
 function openPlayerFull() {
   if (S.current < 0) { toast('请先播放一首歌曲'); return; }
   pf.open = true;
-  // 1.0.38：沉浸态暂时下线，打开播放页回到海报页（专辑页）。
+  // 1.0.38：把这一刻的系统栏留白钉死整个播放页生命周期 —— 之后系统状态栏收/放
+  // 都不再影响 padding，画面不会因为收栏而上下跳 34px。
+  try { if (window.__mbInsetsFreeze) window.__mbInsetsFreeze.apply(); } catch (e) {}
+  // 沉浸态暂时下线，打开播放页回到海报页（专辑页）。
   // 沉浸那套（bridge.js 的 __mbImmersive + #pf-immo-* 控件）代码全留着，
   // 真要在打开时进沉浸，把下面这行的注释还原即可。
   // try { if (window.__mbImmersive) window.__mbImmersive.enter(); } catch (e) {}
@@ -6008,6 +6011,8 @@ function closePlayerFull() {
     document.body.classList.remove('pf-idle');
     // 静置时收起来的系统状态栏，退出播放页要还回来
     try { if (window.__mbAutoHideBars) window.__mbAutoHideBars.set(false); } catch (e) {}
+    // 留白冻结跟着播放页一起解除，列表页照常吃真实 insets
+    try { if (window.__mbInsetsFreeze) window.__mbInsetsFreeze.clear(); } catch (e) {}
     document.body.style.overflow = '';
     // 退回首页后滚动到当前播放的歌曲
     if (S.current >= 0) {
