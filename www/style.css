@@ -2842,28 +2842,32 @@ body.dragging #content::after {
   color: rgba(255, 255, 255, 0.66);
 }
 /* 1.0.37：翻译开关挪到底部控制栏「添加到歌单」的右边。
-   按钮本体沿用 .pf-ctl（圆形可点区不缩），只是把图标换成「译」字，
-   平时空底细边框、开着时点亮成主题橙。 */
+   用户要「就一个字，别带那圈圆底」—— 所以没有边框、没有底色、没有 hover 背景，
+   平时半透明的「译」，开着时点亮成主题橙。可点区仍是 .pf-ctl 的整圆，手指够得着。 */
 .pf-ctl.pf-trans-ctl {
-  font-size: clamp(13px, 1.6vh, 19px);
-  font-weight: 600;
+  font-size: clamp(14px, 1.9vh, 22px);
+  font-weight: 400;
   line-height: 1;
-  letter-spacing: 0.02em;
-  color: rgba(255,255,255,0.7);
-  border: 1px solid rgba(255,255,255,0.18);
+  letter-spacing: 0.04em;
+  color: rgba(255,255,255,0.42);
+  border: none;
   background: transparent;
 }
-.pf-ctl.pf-trans-ctl:hover {
-  color: #fff;
-  border-color: rgba(255,255,255,0.36);
-  background: rgba(255,255,255,0.1);
+.pf-ctl.pf-trans-ctl:hover,
+.pf-ctl.pf-trans-ctl:active {
+  color: rgba(255,255,255,0.85);
+  border: none;
+  background: transparent;
+  transform: none;
 }
-.pf-ctl.pf-trans-ctl.active {
-  color: #fff;
-  border-color: color-mix(in srgb, var(--accent) 72%, transparent);
-  background: color-mix(in srgb, var(--accent) 30%, transparent);
+.pf-ctl.pf-trans-ctl.active,
+.pf-ctl.pf-trans-ctl.active:hover {
+  color: var(--accent, #ff6b3d);
+  border: none;
+  background: transparent;
+  text-shadow: 0 0 12px color-mix(in srgb, var(--accent, #ff6b3d) 45%, transparent);
 }
-/* 本首没有翻译：压暗提示，点了会 toast 说明原因 */
+/* 本首没有翻译：再压暗一档，点了会 toast 说明原因 */
 .pf-ctl.pf-trans-ctl.no-lyrics {
   opacity: 0.42;
 }

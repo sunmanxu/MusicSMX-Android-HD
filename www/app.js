@@ -5622,6 +5622,8 @@ audio.addEventListener('timeupdate', () => {
     $('pf-cur').textContent = fmtTime(audio.currentTime);
     $('pf-seek-fill').style.width = (r * 100) + '%';
     $('pf-seek-knob').style.left = (r * 100) + '%';
+    // 沉浸态左列的镜像进度条（暂停时 timeupdate 不来，靠 updatePlayerFull 补刷）
+    syncImmoSeekBar();
     updatePFLyricsHighlight();
   }
   updateMediaSessionPosition();
@@ -5673,6 +5675,13 @@ function applyVolume() {
   if (pf && pf.open) {
     $('pf-volume').value = S.muted ? 0 : Math.round(S.volume * 100);
     $('pf-vol-wave').style.display = (S.muted || S.volume === 0) ? 'none' : '';
+  }
+  // 同步沉浸态左列的镜像音量条（bridge.js 建的，可能还没插进来）
+  const ivol = document.getElementById('pf-immo-vol');
+  if (ivol) {
+    const v = S.muted ? 0 : Math.round(S.volume * 100);
+    ivol.value = v;
+    ivol.style.setProperty('--vol', v + '%');
   }
   // 托盘小窗的音量滑轨要跟着主界面（含静音）一起变
   reportPlayerState();
@@ -6209,10 +6218,36 @@ function updatePFFavBtn() {
   pfFavBtn.innerHTML = faved
     ? '<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>'
     : '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>';
+  // 沉浸态左列那颗小心心跟着一起变（bridge.js 建的镜像按钮）
+  const immoFav = document.getElementById('pf-immo-fav');
+  if (immoFav) {
+    immoFav.classList.toggle('faved', faved);
+    immoFav.title = pfFavBtn.title;
+    immoFav.innerHTML = pfFavBtn.innerHTML;
+  }
 }
+
+// 沉浸态左列那段进度：把 audio 的状态写到 bridge 建的镜像条上。
+// timeupdate 100ms 一次；暂停、切歌、刚打开播放页时它不来，
+// 所以 updatePlayerFull 里也调一次，进场不会停在 0:00。
+function syncImmoSeekBar() {
+  const iseek = document.getElementById('pf-immo-seek');
+  if (!iseek || iseek.classList.contains('seeking')) return;
+  const d = audio.duration;
+  const ok = isFinite(d) && d > 0;
+  const r = ok ? (audio.currentTime / d) : 0;
+  iseek.style.setProperty('--immo-prog', (r * 100).toFixed(3) + '%');
+  const ic = iseek.querySelector('.pis-cur');
+  if (ic) ic.textContent = fmtTime(audio.currentTime || 0);
+  const idur = iseek.querySelector('.pis-dur');
+  if (idur) idur.textContent = ok ? fmtTime(d) : '0:00';
+}
+window.syncImmoSeekBar = syncImmoSeekBar;
 
 function updatePlayerFull() {
   if (!pf.open || S.current < 0) return;
+  // 暂停状态下 timeupdate 不来，进场/切歌时得自己刷一次左列进度条
+  syncImmoSeekBar();
   const t = S.tracks[S.current];
   // 标题 + 音质标记
   const pfTitle = $('pf-title');
@@ -6934,6 +6969,91 @@ $('pf-mute').addEventListener('click', () => {
   applyVolume();
   saveConfig();
 });
+
+// ---- 沉浸态左列：进度 / 音量 / 收藏 的镜像控件 ----
+// 节点由 native/bridge.js 的 installImmoControls 建（跟那排播放键同一处），
+// 逻辑留在这儿 —— 只有 app.js 手里有 audio、S、applyVolume、saveConfig。
+// 不做第二份状态：读写全走 S / audio，再由 timeupdate、applyVolume、
+// updatePFFavBtn 反过来刷新，所以左列和底部栏永远同一份数据。
+window.__mbImmoHooks = {
+  // 进度：拖动时只写 audio.currentTime，timeupdate 会自己把两边刷新
+  seek: function (root) {
+    if (!root || root.__bound) return;
+    root.__bound = true;
+    const track = root.querySelector('.pis-track');
+    if (!track) return;
+    let dragging = false;
+    const seekTo = function (e) {
+      const r = track.getBoundingClientRect();
+      if (!r.width || !isFinite(audio.duration) || audio.duration <= 0) return;
+      const ratio = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
+      audio.currentTime = ratio * audio.duration;
+      root.style.setProperty('--immo-prog', (ratio * 100).toFixed(3) + '%');
+    };
+    track.addEventListener('pointerdown', function (e) {
+      e.stopPropagation();
+      dragging = true;
+      root.classList.add('seeking');
+      try { track.setPointerCapture(e.pointerId); } catch (err) {}
+      seekTo(e);
+    });
+    track.addEventListener('pointermove', function (e) {
+      if (!dragging) return;
+      e.stopPropagation();
+      seekTo(e);
+    });
+    const stop = function (e) {
+      if (!dragging) return;
+      dragging = false;
+      if (e && e.stopPropagation) e.stopPropagation();
+      root.classList.remove('seeking');
+    };
+    track.addEventListener('pointerup', stop);
+    track.addEventListener('pointercancel', stop);
+    // 点条子周围（时间文字、两端留白）不该把事件冒到 #player-full —— 那是「退出沉浸」
+    ['mousedown', 'touchstart', 'click'].forEach(function (ev) {
+      root.addEventListener(ev, function (e) { e.stopPropagation(); }, { passive: true });
+    });
+  },
+
+  // 音量：滑块本身就是 input[type=range]，跟 #pf-volume 写同一套 S.volume
+  volume: function (el) {
+    if (!el || el.__bound) return;
+    el.__bound = true;
+    const paint = function () {
+      const v = S.muted ? 0 : Math.round(S.volume * 100);
+      el.value = v;
+      el.style.setProperty('--vol', v + '%');
+    };
+    paint();
+    el.addEventListener('input', function (e) {
+      e.stopPropagation();
+      S.volume = parseInt(e.target.value, 10) / 100;
+      S.muted = false;
+      applyVolume();
+      saveConfig();
+      el.style.setProperty('--vol', e.target.value + '%');
+    });
+    ['pointerdown', 'mousedown', 'touchstart', 'click', 'pointermove'].forEach(function (ev) {
+      el.addEventListener(ev, function (e) { e.stopPropagation(); }, { passive: true });
+    });
+  },
+
+  // 收藏：不自己算 isFavorite，直接转发给真实的 #pf-fav，
+  // 收藏逻辑、toast、徽章刷新全走上游那一份，左列只负责显示
+  fav: function (btn) {
+    if (!btn || btn.__bound) return;
+    btn.__bound = true;
+    btn.addEventListener('click', function (e) {
+      e.stopPropagation();
+      const real = document.getElementById('pf-fav');
+      if (real) real.click();
+    });
+    ['pointerdown', 'mousedown', 'touchstart', 'click'].forEach(function (ev) {
+      btn.addEventListener(ev, function (e) { e.stopPropagation(); }, { passive: true });
+    });
+  }
+};
 $('search').addEventListener('input', (e) => {
   // 从空到非空才算「进入搜索」这一级，避免每敲一个字都塞一条历史
   if (!S.keyword && e.target.value) pushNav();

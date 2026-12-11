@@ -2691,6 +2691,50 @@
       const modeBtn = document.getElementById('pf-mode');
       if (modeBtn) modeBtn.addEventListener('click', function () { setTimeout(syncImmoShuffle, 0); });
     }
+
+    // 1.0.37：左列补齐「进度 / 收藏 + 音量」，让海报这一栏从封面一直铺到屏幕底，
+    // 跟右边整屏歌词在纵向重量上对齐。进度在上、播放键居中、收藏和音量贴底。
+    // 两个节点都用 absolute（top:100%，挂在封面列下沿），不参与 .pf-cover-col 的
+    // 尺寸计算，封面位置原样不动 —— 跟 #pf-immo-ctl 当年同一个理由。
+    if (!document.getElementById('pf-immo-seek')) {
+      const sk = document.createElement('div');
+      sk.id = 'pf-immo-seek';
+      sk.innerHTML =
+        '<span class="pis-cur">0:00</span>' +
+        '<div class="pis-track"><div class="pis-fill"></div><div class="pis-knob"></div></div>' +
+        '<span class="pis-dur">0:00</span>';
+      col.appendChild(sk);
+    }
+    if (!document.getElementById('pf-immo-foot')) {
+      const ft = document.createElement('div');
+      ft.id = 'pf-immo-foot';
+      ft.innerHTML =
+        '<button class="pf-immo-mini" id="pf-immo-fav" title="收藏">' +
+          '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round">' +
+          '<path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>' +
+          '</svg>' +
+        '</button>' +
+        '<input type="range" id="pf-immo-vol" min="0" max="100" step="1" value="70" title="音量">';
+      col.appendChild(ft);
+    }
+    // 逻辑交给 app.js（audio 和 S 都在那边）；节点刚插进来，等一拍再绑
+    (function wireImmoExtras(tries) {
+      const hooks = window.__mbImmoHooks;
+      if (hooks) {
+        const sk = document.getElementById('pf-immo-seek');
+        if (sk) hooks.seek(sk);
+        const iv = document.getElementById('pf-immo-vol');
+        if (iv) hooks.volume(iv);
+        const fb = document.getElementById('pf-immo-fav');
+        if (fb) hooks.fav(fb);
+        // 绑定的这一刻读到的还是旧状态，让 app.js 那边按当前曲目重刷一次
+        try { if (typeof updatePFFavBtn === 'function') updatePFFavBtn(); } catch (e) {}
+        try { if (typeof applyVolume === 'function') applyVolume(); } catch (e) {}
+        return;
+      }
+      if (tries > 0) setTimeout(function () { wireImmoExtras(tries - 1); }, 200);
+    })(6);
+
     syncImmoShuffle();
     // 进入沉浸、切歌、暂停播放都会改 #player-full 的 class，顺手同步一次高亮
     if (pf && pf.__mbImmoCtlObserver !== true) {

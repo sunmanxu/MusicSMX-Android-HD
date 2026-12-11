@@ -1622,18 +1622,26 @@ textarea {
 #player-full.playing #pf-immo-ctl .i-play { display: none; }
 #player-full.playing #pf-immo-ctl .i-pause { display: flex; }
 
-/* 1.0.37 沉浸态「译」键：跟另外几颗同尺寸圆形，里面是「译」字而不是图标。
-   点一下就切翻译，跟控制栏那颗共用同一份状态。 */
+/* 1.0.37 沉浸态「译」键：跟控制栏那颗一样，只是一行半透明的字，
+   不画圆底、不加边框；开着时点亮成主题橙。可点区仍是整颗按钮。 */
 .pf-immo-btn.pf-immo-trans {
-  font-size: clamp(13px, 1.9vh, 19px);
-  font-weight: 600;
-  letter-spacing: 0.02em;
-  color: rgba(255, 255, 255, 0.82);
+  font-size: clamp(14px, 2.1vh, 22px);
+  font-weight: 400;
+  letter-spacing: 0.04em;
+  color: rgba(255, 255, 255, 0.42);
+  border-color: transparent;
+  background: transparent;
+}
+.pf-immo-btn.pf-immo-trans:active {
+  color: rgba(255, 255, 255, 0.85);
+  background: transparent;
+  transform: scale(0.95);
 }
 .pf-immo-btn.pf-immo-trans.active {
-  color: #fff;
-  border-color: color-mix(in srgb, var(--accent) 70%, transparent);
-  background: color-mix(in srgb, var(--accent) 32%, transparent);
+  color: var(--accent, #ff6b3d);
+  border-color: transparent;
+  background: transparent;
+  text-shadow: 0 0 12px color-mix(in srgb, var(--accent, #ff6b3d) 45%, transparent);
 }
 .pf-immo-btn.pf-immo-trans.no-lyrics {
   opacity: 0.4;
@@ -1859,4 +1867,187 @@ textarea {
     padding: 0 0 clamp(6px, 1.2vh, 14px) clamp(8px, 2.4vw, 16px);
     background: none;
   }
+}
+
+/* ============================================================================
+   35) 1.0.37：沉浸态左列补齐「进度 / 收藏 + 音量」
+
+   用户的诉求是「按沉浸式的布局重构海报界面：右半边完全不动，左边塞下进度条、
+   音量条、喜欢按钮，按钮对称、感官平衡」。原来左列从封面到屏幕底这么大一片空白，
+   右半边歌词却顶天立地，重心整个偏到右边去了。
+
+   现在左列自上而下就是封面 → 歌名 → 进度 → 播放键 → 收藏/音量，一路铺到屏幕底，
+   跟右边等重。
+
+   三个块全部 absolute + top:100%（挂在封面列下沿，跟 #pf-immo-ctl 同一套坐标系），
+   所以**都不参与 .pf-cover-col 的尺寸计算** —— 封面位置、大小一律原样不动，
+   右半边（.pf-lyrics-wrap / .pf-lyrics）一行样式都没碰。
+
+   只在横屏生效：竖屏的封面已经铺成整屏壁纸了，没有「左侧」这一栏，
+   硬塞进去会跟底部按钮排和缩略图打架，所以竖屏维持原样。
+   ============================================================================ */
+#player-full {
+  --immo-seek-h: clamp(26px, 3.2vh, 34px);
+  --immo-ctl-h: clamp(44px, 5.8vh, 56px);
+  --immo-foot-h: clamp(30px, 3.8vh, 38px);
+  --immo-gap: clamp(8px, 1.5vh, 16px);
+}
+
+#pf-immo-seek,
+#pf-immo-foot { display: none; }
+
+@media (orientation: landscape) {
+  /* ---- 进度条：封面列下沿第一行 ---- */
+  #player-full.pf-immo #pf-immo-seek {
+    display: flex;
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    height: var(--immo-seek-h);
+    margin-top: var(--immo-gap);
+    align-items: center;
+    gap: clamp(6px, 1.1vh, 10px);
+    font-size: clamp(10px, 1.35vh, 13px);
+    font-variant-numeric: tabular-nums;
+    color: rgba(255, 255, 255, 0.5);
+    /* 容器不吃点击：条子两端的留白和文字露出的空隙照旧冒到 #player-full（退出沉浸） */
+    pointer-events: none;
+    z-index: 3;
+  }
+  #pf-immo-seek .pis-cur,
+  #pf-immo-seek .pis-dur { flex: 0 0 auto; }
+  #pf-immo-seek .pis-track {
+    position: relative;
+    flex: 1 1 auto;
+    height: 100%;
+    pointer-events: auto;
+    touch-action: none;
+  }
+  #pf-immo-seek .pis-track::before {
+    content: '';
+    position: absolute;
+    left: 0; right: 0; top: 50%;
+    height: 3px; margin-top: -1.5px;
+    border-radius: 2px;
+    background: rgba(255, 255, 255, 0.18);
+  }
+  #pf-immo-seek .pis-fill {
+    position: absolute;
+    left: 0; top: 50%;
+    height: 3px; margin-top: -1.5px;
+    border-radius: 2px;
+    width: var(--immo-prog, 0%);
+    background: rgba(255, 255, 255, 0.9);
+  }
+  #pf-immo-seek .pis-knob {
+    position: absolute;
+    top: 50%; left: var(--immo-prog, 0%);
+    width: 9px; height: 9px;
+    margin: -4.5px 0 0 -4.5px;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 0 8px rgba(0, 0, 0, 0.45);
+    transition: transform 0.14s ease;
+  }
+  #pf-immo-seek.seeking .pis-knob { transform: scale(1.55); }
+
+  /* ---- 播放键那一排：让出上面进度条占的高度 ---- */
+  #player-full.pf-immo #pf-immo-ctl {
+    margin-top: calc(var(--immo-gap) * 2 + var(--immo-seek-h));
+    height: var(--immo-ctl-h);
+  }
+
+  /* 随机键归位。它本来就是从居中流里抽出去单独定位的（不然会把整排顶歪），
+     原来贴在封面左边缘，跟 prev 之间隔了 108px，而右边 next→译 只有 68，
+     整排看着左重右轻。往右收 40 之后，左右两侧到播放键的距离对上，
+     五颗连起来才是一条等距的线。 */
+  #player-full.pf-immo .pf-immo-btn#pf-immo-shuffle {
+    left: calc(50% - var(--pf-cover-size, 406px) / 2 + clamp(32px, 4.9vh, 46px));
+  }
+
+  /* 整块左列上提一档。加完进度和底部那行之后，上方空 158、下方只剩 33，
+     重心整个压到屏幕底。上提约 57 之后上下留白接近 100 / 90。 */
+  #player-full.pf-immo .pf-cover-col {
+    transform: translateY(clamp(-104px, -10vh, -70px));
+  }
+
+  /* ---- 收藏 + 音量：贴底那一行 ---- */
+  #player-full.pf-immo #pf-immo-foot {
+    display: flex;
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    height: var(--immo-foot-h);
+    margin-top: calc(var(--immo-gap) * 3 + var(--immo-seek-h) + var(--immo-ctl-h));
+    align-items: center;
+    gap: clamp(8px, 1.4vh, 14px);
+    pointer-events: none;
+    z-index: 3;
+  }
+  #pf-immo-foot > * { pointer-events: auto; }
+}
+
+/* 收藏：跟「译」键一个路子 —— 不画圆底，只是一颗半透明白心，收藏了点亮成主题橙 */
+.pf-immo-mini {
+  flex: 0 0 auto;
+  width: clamp(26px, 3.4vh, 32px);
+  height: clamp(26px, 3.4vh, 32px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.46);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: color 0.16s ease, transform 0.16s ease;
+}
+.pf-immo-mini svg { width: 74%; height: 74%; display: block; }
+.pf-immo-mini:active { transform: scale(0.92); color: rgba(255, 255, 255, 0.8); }
+.pf-immo-mini.faved {
+  color: var(--accent, #ff6b3d);
+  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--accent, #ff6b3d) 50%, transparent));
+}
+
+/* 音量：细滑块，左侧已走过的一段是白的，剩下是半透明灰。
+   渐变必须画在 ::-webkit-slider-runnable-track 上 —— 直接给 input 设
+   background-image 时会被 UA 那条默认白色 track 整个盖住，实测就是
+   「一整条实心白块、看不出音量多少」。 */
+#pf-immo-vol {
+  -webkit-appearance: none;
+  appearance: none;
+  flex: 1 1 auto;
+  /* 别跟上面那条进度条等宽 —— 两条白线一样长，看着像重复画了一遍。
+     收到六成，右边留出呼吸的位置。 */
+  max-width: 62%;
+  min-width: 0;
+  height: 14px;
+  background: transparent;
+  outline: none;
+  touch-action: none;
+}
+#pf-immo-vol::-webkit-slider-runnable-track {
+  height: 3px;
+  border-radius: 2px;
+  background-image: linear-gradient(to right,
+    rgba(255, 255, 255, 0.85) 0%,
+    rgba(255, 255, 255, 0.85) var(--vol, 70%),
+    rgba(255, 255, 255, 0.16) var(--vol, 70%),
+    rgba(255, 255, 255, 0.16) 100%);
+}
+#pf-immo-vol::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 11px;
+  height: 11px;
+  /* 轨 3px、拇指 11px，往上提 4px 才落在轨中间 */
+  margin-top: -4px;
+  border: none;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 6px rgba(0, 0, 0, 0.4);
 }
