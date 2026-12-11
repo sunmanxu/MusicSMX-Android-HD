@@ -486,6 +486,45 @@ public class SafLib {
         return r;
     }
 
+    /**
+     * 在指定目录下新建文件并写入字节（1.0.39：MP3 转换输出走这里）。
+     * 同名文件已存在时**直接覆盖**，不走 createDocument —— 否则安卓会自动加 "(1)" 后缀，
+     * 同一首歌转两次就多出一个副本。
+     */
+    public JSONObject createAndWriteBytes(String dirPath, String fileName, String mime, byte[] data) {
+        JSONObject r = new JSONObject();
+        OutputStream os = null;
+        try {
+            if (dirPath == null || fileName == null || fileName.isEmpty()) {
+                r.put("ok", false); r.put("error", "参数为空"); return r;
+            }
+            Uri dirUri = docUriForPath(dirPath);
+            String dirDocId = docIdForPath(dirPath);
+            if (dirUri == null || dirDocId == null) { r.put("ok", false); r.put("error", "目录不可访问"); return r; }
+
+            Uri target = DocumentsContract.buildDocumentUriUsingTree(dirUri, dirDocId + "/" + fileName);
+            if (statDoc(target) == null) {
+                target = DocumentsContract.createDocument(
+                        ctx.getContentResolver(), dirUri,
+                        mime == null || mime.isEmpty() ? "application/octet-stream" : mime, fileName);
+            }
+            if (target == null) { r.put("ok", false); r.put("error", "创建文件失败"); return r; }
+
+            os = ctx.getContentResolver().openOutputStream(target, "wt");
+            if (os == null) { r.put("ok", false); r.put("error", "无法写入"); return r; }
+            os.write(data);
+            os.flush();
+            r.put("ok", true);
+            r.put("size", data.length);
+            r.put("path", dirPath + (dirPath.endsWith("/") ? "" : "/") + fileName);
+        } catch (Exception e) {
+            try { r.put("ok", false); r.put("error", String.valueOf(e.getMessage())); } catch (Exception ignore) {}
+        } finally {
+            try { if (os != null) os.close(); } catch (Exception ignore) {}
+        }
+        return r;
+    }
+
     public JSONObject writeTextFile(String path, String text) {
         JSONObject r = new JSONObject();
         OutputStream os = null;

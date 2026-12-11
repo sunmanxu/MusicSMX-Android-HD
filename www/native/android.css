@@ -1491,3 +1491,94 @@ textarea {
     box-shadow: none;
   }
 }
+
+/* 42. 转换为 MP3 面板（1.0.39）：搜索 + 列表，触屏行高要够点 */
+.mp3-box {
+  width: 780px;
+  max-width: 92vw;
+  display: flex;
+  flex-direction: column;
+  max-height: 80vh;
+}
+.mp3-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px 20px 4px;
+  min-height: 0;
+  flex: 1 1 auto;
+}
+.mp3-box #mp3-search { width: 100%; box-sizing: border-box; }
+.mp3-hint { font-size: 12px; color: rgba(255, 255, 255, 0.45); padding-left: 2px; }
+.mp3-list {
+  flex: 1 1 auto;
+  min-height: 140px;
+  max-height: 52vh;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.03);
+  padding: 4px;
+}
+.mp3-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  -webkit-tap-highlight-color: transparent;
+}
+.mp3-row + .mp3-row { border-top: 1px solid rgba(255, 255, 255, 0.05); }
+.mp3-row-main { flex: 1 1 auto; min-width: 0; }
+.mp3-row-title {
+  font-size: 14px;
+  color: #e8eaf0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mp3-row-sub {
+  font-size: 11.5px;
+  color: rgba(255, 255, 255, 0.42);
+  margin-top: 2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mp3-row-act {
+  flex: 0 0 auto;
+  padding: 8px 16px;
+  border-radius: 9px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.06);
+  color: #e8eaf0;
+  font: inherit;
+  font-size: 13px;
+}
+.mp3-row-act:active { background: rgba(255, 255, 255, 0.16); }
+.mp3-row-act:disabled { opacity: 0.38; }
+.mp3-row.done .mp3-row-title { color: rgba(255, 255, 255, 0.45); }
+.mp3-empty {
+  padding: 18px 12px;
+  text-align: center;
+  font-size: 13px;
+  color: rgba(255, 255, 255, 0.4);
+}
+.mp3-foot {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 20px 16px;
+}
+.mp3-progress {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.55);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+@media (hover: none) {
+  .mp3-row:hover { background: transparent; }
+}

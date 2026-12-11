@@ -1015,6 +1015,29 @@ public class MusicBridgePlugin extends Plugin {
         call.resolve(wrap(saf.writeTextFile(call.getString("filePath", ""), call.getString("text", ""))));
     }
 
+    /**
+     * 1.0.39：把渲染层编码好的二进制（MP3）落到 SAF 目录里。
+     * 参数：{dirPath, fileName, mime, base64}。渲染层在 WebView 里用 lamejs 编码，
+     * 原生这边只负责建文件 + 写字节 —— 系统 MP3 编码器各家 OEM 都不给，绕不过去。
+     */
+    @PluginMethod
+    public void writeBinaryFile(PluginCall call) {
+        String dirPath = call.getString("dirPath", "");
+        String fileName = call.getString("fileName", "");
+        String mime = call.getString("mime", "audio/mpeg");
+        String b64 = call.getString("base64", "");
+        if (dirPath == null || dirPath.isEmpty() || fileName == null || fileName.isEmpty() || b64 == null || b64.isEmpty()) {
+            call.resolve(set(jo(), "ok", false, "error", "参数为空"));
+            return;
+        }
+        try {
+            byte[] data = Base64.decode(b64, Base64.DEFAULT);
+            call.resolve(wrap(saf.createAndWriteBytes(dirPath, fileName, mime, data)));
+        } catch (Throwable t) {
+            call.resolve(set(jo(), "ok", false, "error", String.valueOf(t.getMessage())));
+        }
+    }
+
     // ==================== 缓存位置（1.0.30） ====================
     // 设置面板要显示「封面歌词在哪、缩略图在哪、各占多少、能不能清」。
     // 封面(.jpg/.png/.webp) 和歌词(.lrc/.lrc.json) 同处一个目录（StorageHelper.defaultCacheDir），

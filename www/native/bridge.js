@@ -1080,6 +1080,19 @@
     convertToMp3: function () { return Promise.resolve({ ok: false, error: '安卓端暂不支持格式转换' }); },
     convertFormat: function () { return Promise.resolve({ ok: false, error: '安卓端暂不支持格式转换' }); },
 
+    // ---- 1.0.39：MP3 转换（渲染层用 lamejs 自己编码，原生只负责落盘）----
+    // 系统里只有 MP3 解码器、没有编码器（连 AOSP 的 media_codecs_google_audio.xml 都只有解码），
+    // 所以编码放在 WebView 里跑，编码结果以 base64 交给原生写进 SAF 目录。
+    /** 这条路径对应的 127.0.0.1 音频地址（fetch 它就能拿到原始字节） */
+    mp3SourceUrl: function (path) { return mediaUrlForPath(path); },
+    /** 写二进制文件：dirPath + fileName + base64 → {ok, path, size} */
+    writeBinaryFile: function (dirPath, fileName, base64, mime) {
+      return nativeCall('writeBinaryFile', {
+        dirPath: dirPath || '', fileName: fileName || '',
+        base64: base64 || '', mime: mime || 'audio/mpeg'
+      }).catch(function (e) { return { ok: false, error: String(e && e.message || e) }; });
+    },
+
     // ---- 应用内更新（1.0.21）----
     // 原生负责：查 GitHub Release / 下载到 cache/updates / 交给系统安装器。
     // 这里只做版本号比较和事件转发，UI 在 updateCenter（同文件后半段）。

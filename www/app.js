@@ -10449,7 +10449,9 @@ document.querySelectorAll('.batch-item').forEach(item => {
     } else if (action === 'batch-download') {
       startBatchDownload();
     } else if (action === 'batch-mp3') {
-      showModal('convert-modal');
+      openMp3Panel();
+    } else if (action === 'complete-info-batch') {
+      completeInfoBatch();
     } else if (action === 'export-missing') {
       exportMissingSongs();
     } else if (action === 'check-dupes') {
@@ -10505,142 +10507,366 @@ function exportMissingSongs() {
   toast('已导出 ' + missing.length + ' 首缺失歌曲名单');
 }
 
-// ---------- 批量转换为 MP3 ----------
+// ---------- 转换为 MP3（1.0.39）----------
+// 安卓系统只有 MP3 解码器、没有编码器（AOSP 的 media_codecs_google_audio.xml 里都只有 Decoders），
+// 所以编码放在 WebView 里用 lamejs 跑，编完把 base64 交给原生写进 SAF 目录。
+// 面板是「搜索 + 列表」：点某一首就转那一首，「全部转换」串行跑并报进度、随时可取消。
 let batchConverting = false;
 let batchConvertCancel = false;
 
+const MP3 = { busy: false, cancel: false, total: 0, done: 0, fail: 0, cur: '', made: {} };
 
-// ---------- 批量转换格式（弹窗） ----------
-async function startBatchConvertFormat(format, outputDir, replaceOriginal) {
-  if (batchConverting) { toast('已有批量转换任务正在进行'); return; }
-  if (S.tracks.length === 0) { toast('播放列表为空，请先添加音乐'); return; }
-  const toConvert = S.tracks.filter(t => {
-    if (!t || !t.path || t.isPlaceholder) return false;
-    const ext = (t.path.split('.').pop() || '').toLowerCase();
-    return ext !== format;
-  });
-  if (toConvert.length === 0) { toast('所有歌曲已经是 ' + format.toUpperCase() + ' 格式'); return; }
-  $('convert-modal').hidden = true;
-  batchConverting = true;
-  batchConvertCancel = false;
-  const total = toConvert.length;
-  let success = 0, skipped = 0, failCount = 0;
-  // 显示进度条
-  const bar = $('batchdl-bar');
-  const progress = $('batchdl-bar-progress');
-  const coverEl = $('bd-bar-cover');
-  const lyricsEl = $('bd-bar-lyrics');
-  const failEl = $('bd-bar-fail');
-  const countEl = $('bd-bar-count');
-  coverEl.parentElement.querySelector('span').textContent = '成功';
-  lyricsEl.parentElement.querySelector('span').textContent = '跳过';
-  failEl.parentElement.querySelector('span').textContent = '失败';
-  bar.style.display = 'flex';
-  progress.style.width = '0%';
-  coverEl.textContent = '0'; lyricsEl.textContent = '0'; failEl.textContent = '0';
-  countEl.textContent = `0/${total}`;
-
-  for (let i = 0; i < total; i++) {
-    if (batchConvertCancel) break;
-    const track = toConvert[i];
-    countEl.textContent = `${i + 1}/${total}`;
-    progress.style.width = ((i + 1) / total * 100) + '%';
-    try {
-      const result = await mb.convertFormat(track.path, format, outputDir, replaceOriginal);
-      if (result && result.ok) {
-        const newDir = result.outputPath.substring(0, result.outputPath.lastIndexOf('\\'));
-        const scanned = await mb.scan([newDir]);
-        if (scanned && scanned.tracks) {
-          for (const t of scanned.tracks) {
-            if (t.path === result.outputPath && !S.tracks.find(x => x.path === t.path)) {
-              S.tracks.push(t);
-            }
-          }
-        }
-        // 如果替换了源文件，从播放列表移除原文件
-        if (replaceOriginal) {
-          const idx = S.tracks.findIndex(x => x.path === track.path);
-          if (idx >= 0) S.tracks.splice(idx, 1);
-        }
-        success++;
-        coverEl.textContent = success;
-      } else {
-        failCount++;
-        failEl.textContent = failCount;
-      }
-    } catch (e) {
-      console.error('批量转换失败:', track.title, e);
-      failCount++;
-      failEl.textContent = failCount;
-    }
-    await new Promise(r => setTimeout(r, 300));
-  }
-  batchConverting = false;
-  renderList();
-  saveConfig();
-  setTimeout(() => { bar.style.display = 'none'; }, 2000);
-  if (batchConvertCancel) toast(`批量转换已取消，成功 ${success} 个`);
-  else toast(`批量转换完成！成功 ${success} 个，失败 ${failCount} 个`);
+function mp3SplitPath(p) {
+  const s = String(p || '');
+  const i = Math.max(s.lastIndexOf('/'), s.lastIndexOf('\\'));
+  return { dir: i > 0 ? s.slice(0, i) : '', name: i >= 0 ? s.slice(i + 1) : s };
 }
-// 批量转格式弹窗事件
-$('btn-start-convert').addEventListener('click', () => {
-  const format = $('convert-format').value;
-  const outputDir = $('convert-output-dir').value.trim();
-  const replaceOriginal = $('convert-replace').checked;
-  startBatchConvertFormat(format, outputDir, replaceOriginal);
-});
-$('btn-convert-browse').addEventListener('click', async () => {
+function mp3Playable(t) {
+  return !!(t && t.path && !t.isPlaceholder && !t.isMissing);
+}
+function mp3IsMp3(t) {
+  return /\.mp3$/i.test(String((t && t.path) || ''));
+}
+function mp3OutName(t) {
+  const o = mp3SplitPath(t.path);
+  const base = o.name.replace(/\.[^.]+$/, '');
+  return (base || 'track') + '.mp3';
+}
+function mp3FmtLabel(t) {
+  const o = mp3SplitPath(t.path);
+  const m = /\.([^.]+)$/.exec(o.name);
+  return m ? m[1].toUpperCase() : '?';
+}
+function mp3ToBase64(bytes) {
+  let out = '';
+  const CH = 0x8000;
+  for (let i = 0; i < bytes.length; i += CH) {
+    out += String.fromCharCode.apply(null, bytes.subarray(i, i + CH));
+  }
+  return btoa(out);
+}
+
+// 取音频字节 → 解码成 PCM → lamejs 编成 320kbps MP3。onProgress(0~1)
+async function mp3EncodeFromUrl(url, onProgress) {
+  const resp = await fetch(url, { cache: 'no-store' });
+  if (!resp.ok) throw new Error('取音频失败 HTTP ' + resp.status);
+  const raw = await resp.arrayBuffer();
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (!AC) throw new Error('系统不支持 WebAudio');
+  // lame.min.js 是 `function lamejs(){...} lamejs();`，编码器挂在 lamejs 函数对象上，
+  // 不是裸全局 Mp3Encoder —— 两种都认，免得换版本又踩一次
+  const Mp3Ctor = (typeof Mp3Encoder === 'function')
+    ? Mp3Encoder
+    : (window.lamejs && typeof window.lamejs.Mp3Encoder === 'function' ? window.lamejs.Mp3Encoder : null);
+  if (!Mp3Ctor) throw new Error('编码器没加载（lame.min.js）');
+
+  const ctx = new AC();
+  let audio = null;
+  try { audio = await ctx.decodeAudioData(raw); }
+  catch (e) { throw new Error('解码失败：' + (e && e.message ? e.message : e)); }
+  finally { try { ctx.close(); } catch (e) {} }
+  if (!audio || !audio.length) throw new Error('解码结果为空');
+
+  // lame 只认这几个采样率；96k 之类先降到 44.1k，否则编码出来是花屏噪声
+  const OK_RATES = [8000, 11025, 12000, 16000, 22050, 24000, 32000, 44100, 48000];
+  if (OK_RATES.indexOf(audio.sampleRate) < 0) {
+    const OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+    if (OAC) {
+      const chs = Math.min(2, audio.numberOfChannels);
+      const len = Math.max(1, Math.round(audio.duration * 44100));
+      const oac = new OAC(chs, len, 44100);
+      const node = oac.createBufferSource();
+      node.buffer = audio;
+      node.connect(oac.destination);
+      node.start(0);
+      audio = await oac.startRendering();
+    }
+  }
+
+  const channels = Math.min(2, audio.numberOfChannels);
+  const enc = new Mp3Ctor(channels, audio.sampleRate, 320);
+  const left = audio.getChannelData(0);
+  const right = channels > 1 ? audio.getChannelData(1) : null;
+  const n = left.length;
+  const block = 1152 * 10;
+  const l16 = new Int16Array(block);
+  const r16 = right ? new Int16Array(block) : null;
+  const parts = [];
+  let partBytes = 0;
+
+  const toI16 = (v) => {
+    if (v > 1) return 32767;
+    if (v < -1) return -32768;
+    return (v * 32767) | 0;
+  };
+
+  for (let off = 0; off < n; off += block) {
+    if (MP3.cancel) throw new Error('已取消');
+    const cnt = Math.min(block, n - off);
+    for (let i = 0; i < cnt; i++) l16[i] = toI16(left[off + i]);
+    if (right) for (let i = 0; i < cnt; i++) r16[i] = toI16(right[off + i]);
+    let chunk;
+    if (right) chunk = enc.encodeBuffer(l16.subarray(0, cnt), r16.subarray(0, cnt));
+    else chunk = enc.encodeBuffer(l16.subarray(0, cnt));
+    if (chunk && chunk.length) {
+      const u8 = new Uint8Array(chunk.length);
+      u8.set(chunk);
+      parts.push(u8);
+      partBytes += u8.length;
+    }
+    if (onProgress) onProgress(Math.min(1, (off + cnt) / n));
+    // 每 8 块让一次主线程，界面不至于卡死
+    if ((off / block) % 8 === 7) await new Promise(r => setTimeout(r, 0));
+  }
+  const tail = enc.flush();
+  if (tail && tail.length) {
+    const u8 = new Uint8Array(tail.length);
+    u8.set(tail);
+    parts.push(u8);
+    partBytes += u8.length;
+  }
+
+  const out = new Uint8Array(partBytes);
+  let at = 0;
+  for (let i = 0; i < parts.length; i++) { out.set(parts[i], at); at += parts[i].length; }
+  parts.length = 0;
+  return out;
+}
+
+// 转一首：编好 → 写到原曲同目录（同名 MP3 直接覆盖，不会生成 (1) 副本）
+async function mp3ConvertOne(track, onProgress) {
+  if (!mp3Playable(track)) throw new Error('文件不在这台设备上');
+  if (mp3IsMp3(track)) throw new Error('已经是 MP3');
+  const url = mb.mp3SourceUrl ? mb.mp3SourceUrl(track.path) : null;
+  if (!url) throw new Error('取不到音频地址');
+  const bytes = await mp3EncodeFromUrl(url, onProgress);
+  const b64 = mp3ToBase64(bytes);
+  const dir = mp3SplitPath(track.path).dir;
+  const name = mp3OutName(track);
+  const r = await mb.writeBinaryFile(dir, name, b64, 'audio/mpeg');
+  if (!r || !r.ok) throw new Error((r && r.error) || '写入失败');
+  return { dir: dir, name: name, size: bytes.length };
+}
+
+// 转完把新文件收进曲库（走原生扫描，标签/时长以原生读到的为准）
+// 注意 mb.scan 返回的是曲目数组本身（不是 {tracks:[]}），别照桌面版的形状写
+async function mp3Ingest(dir) {
   try {
-    const result = await mb.selectDirectory();
-    if (result && result.path) $('convert-output-dir').value = result.path;
-  } catch (e) { toast('选择文件夹失败'); }
-});
-document.querySelectorAll('[data-close="convert"]').forEach(el => {
-  el.addEventListener('click', () => { $('convert-modal').hidden = true; });
-});
+    const list = await mb.scan([dir]);
+    const arr = Array.isArray(list) ? list : ((list && list.tracks) || []);
+    if (!arr.length) return 0;
+    let added = 0;
+    for (const t of arr) {
+      if (!t || !t.path) continue;
+      if (S.tracks.find(x => x.path === t.path)) continue;
+      S.tracks.push(t);
+      added++;
+    }
+    if (added) { renderList(); saveConfig(); }
+    return added;
+  } catch (e) { return 0; }
+}
 
-// 取消批量下载
-$('bd-bar-cancel').addEventListener('click', () => {
-  batchDownloadCancel = true;
-  toast('正在取消批量下载...');
-});
+// ---------- 面板 ----------
+function openMp3Panel() {
+  showModal('convert-modal');
+  MP3.busy = false; MP3.cancel = false;
+  const s = $('mp3-search');
+  if (s) s.value = '';
+  $('mp3-progress').textContent = '';
+  $('mp3-cancel').textContent = '关闭';
+  renderMp3List('');
+  // 故意不自动聚焦输入框：一聚焦就弹软键盘，面板下半截连同「全部转换」全被压住
+}
 
-// 转换为 MP3
-async function convertTrackToMp3(idx) {
+function mp3Filtered(kw) {
+  const list = S.tracks.filter(mp3Playable);
+  const q = String(kw || '').trim().toLowerCase();
+  if (!q) return list;
+  return list.filter(t => {
+    const hay = (t.title || '') + ' ' + (t.artist || '') + ' ' + (t.album || '');
+    return hay.toLowerCase().indexOf(q) >= 0;
+  });
+}
+
+function renderMp3List(kw) {
+  const box = $('mp3-list');
+  const hint = $('mp3-hint');
+  if (!box) return;
+  const all = mp3Filtered(kw);
+  const need = all.filter(t => !mp3IsMp3(t));
+  hint.textContent = all.length
+    ? ('共 ' + all.length + ' 首可转，其中 ' + need.length + ' 首还不是 MP3')
+    : '没有匹配的歌';
+  const LIMIT = 400;
+  const show = all.slice(0, LIMIT);
+  // 目录里已经有同名 MP3（曲库里能对上）就把按钮写成「覆盖转换」，别让人以为白转一次
+  const haveMp3 = new Set();
+  for (const t of S.tracks) {
+    if (mp3IsMp3(t)) haveMp3.add(mp3SplitPath(t.path).name.toLowerCase());
+  }
+  box.innerHTML = '';
+  if (!show.length) {
+    const d = document.createElement('div');
+    d.className = 'mp3-empty';
+    d.textContent = S.tracks.length ? '没有匹配的歌' : '曲库是空的，先扫描一次音乐目录';
+    box.appendChild(d);
+    return;
+  }
+  const frag = document.createDocumentFragment();
+  show.forEach(t => {
+    const idx = S.tracks.indexOf(t);
+    const already = mp3IsMp3(t);
+    const made = !!MP3.made[idx];
+    const row = document.createElement('div');
+    row.className = 'mp3-row' + (already || made ? ' done' : '');
+    row.dataset.idx = String(idx);
+    const info = document.createElement('div');
+    info.className = 'mp3-row-main';
+    const ti = document.createElement('div');
+    ti.className = 'mp3-row-title';
+    ti.textContent = t.title || mp3SplitPath(t.path).name;
+    const sub = document.createElement('div');
+    sub.className = 'mp3-row-sub';
+    sub.textContent = (t.artist || '未知歌手') + ' · ' + mp3FmtLabel(t) + (t.duration ? ' · ' + fmtTime(t.duration) : '');
+    info.appendChild(ti); info.appendChild(sub);
+    const act = document.createElement('button');
+    act.className = 'mp3-row-act';
+    const exists = haveMp3.has(mp3OutName(t).toLowerCase());
+    act.textContent = already ? '已是 MP3' : (exists || made ? '覆盖转换' : '转换');
+    act.disabled = already;
+    row.appendChild(info); row.appendChild(act);
+    frag.appendChild(row);
+  });
+  box.appendChild(frag);
+  if (all.length > LIMIT) {
+    const more = document.createElement('div');
+    more.className = 'mp3-empty';
+    more.textContent = '只列前 ' + LIMIT + ' 首，输入关键词缩小范围';
+    box.appendChild(more);
+  }
+}
+
+function mp3SetProgress(text) {
+  const el = $('mp3-progress');
+  if (el) el.textContent = text || '';
+}
+
+async function mp3ConvertSingle(idx) {
+  if (MP3.busy) { toast('正在转换中，稍等'); return; }
   const track = S.tracks[idx];
   if (!track) return;
-  const ext = (track.path.split('.').pop() || '').toLowerCase();
-  if (ext === 'mp3') {
-    toast('已经是 MP3 格式');
-    return;
-  }
-  const confirmed = await showConfirm('转换为 MP3', `将「${track.title}」转换为 MP3（320kbps）？\n\n转换后会在同目录生成新的 MP3 文件，并自动添加到播放列表。`);
-  if (!confirmed) {
-    return;
-  }
-  toast('正在转换为 MP3...');
+  if (mp3IsMp3(track)) { toast('已经是 MP3 了'); return; }
+  MP3.busy = true; MP3.cancel = false;
+  $('btn-convert-all').disabled = true;
+  $('mp3-cancel').textContent = '取消';
+  const label = (track.title || '这首歌');
+  mp3SetProgress('编码中… ' + label);
   try {
-    const result = await mb.convertToMp3(track.path, '320k');
-    if (result && result.ok) {
-      toast('转换成功！正在添加到播放列表...');
-      // 扫描新文件并添加到播放列表
-      const newDir = result.outputPath.substring(0, result.outputPath.lastIndexOf('\\'));
-      const scanned = await mb.scan([newDir]);
-      if (scanned && scanned.tracks) {
-        for (const t of scanned.tracks) {
-          if (t.path === result.outputPath && !S.tracks.find(x => x.path === t.path)) {
-            S.tracks.push(t);
-          }
-        }
-        renderList();
-        saveConfig();
-      }
-      toast('转换完成，已添加到播放列表');
-    } else {
-      toast('转换失败：' + (result?.error || '未知错误'));
-    }
+    let last = 0;
+    const r = await mp3ConvertOne(track, (p) => {
+      const now = Math.round(p * 100);
+      if (now - last >= 5 || now >= 100) { last = now; mp3SetProgress('编码中 ' + now + '% · ' + label); }
+    });
+    const added = await mp3Ingest(r.dir);
+    MP3.made[idx] = 1;
+    mp3SetProgress('完成：' + r.name + '（' + Math.round(r.size / 1024) + ' KB）' + (added ? '，已加入曲库' : ''));
+    toast('转换完成：' + label);
+    renderMp3List($('mp3-search') ? $('mp3-search').value : '');
   } catch (e) {
-    toast('转换出错：' + e.message);
+    const msg = String((e && e.message) || e);
+    mp3SetProgress(msg === '已取消' ? '已取消' : ('失败：' + msg));
+    if (msg !== '已取消') toast('转换失败：' + msg);
+  } finally {
+    MP3.busy = false;
+    $('btn-convert-all').disabled = false;
+    $('mp3-cancel').textContent = '关闭';
+  }
+}
+
+async function mp3ConvertAll() {
+  if (MP3.busy) { toast('已有转换任务在跑'); return; }
+  const list = S.tracks.filter(t => mp3Playable(t) && !mp3IsMp3(t));
+  if (!list.length) { toast('没有需要转换的歌（全是 MP3 了）'); return; }
+  const eta = Math.max(1, Math.round(list.length * 16 / 60));
+  const ok = await showConfirm('全部转换', '把 ' + list.length + ' 首非 MP3 的歌全部转成 320kbps MP3？\n\n会在各自原目录生成同名 .mp3，同名文件直接覆盖。\n实测量级：一首 4 分钟歌约 16 秒，这批全转完大概 ' + eta + ' 分钟，期间别切走。');
+  if (!ok) return;
+  MP3.busy = true; MP3.cancel = false;
+  MP3.total = list.length; MP3.done = 0; MP3.fail = 0;
+  $('btn-convert-all').disabled = true;
+  $('mp3-cancel').textContent = '取消';
+  const t0 = Date.now();
+  let okCount = 0;
+  for (let i = 0; i < list.length; i++) {
+    if (MP3.cancel) break;
+    const t = list[i];
+    MP3.cur = t.title || mp3SplitPath(t.path).name;
+    mp3SetProgress('(' + (i + 1) + '/' + list.length + ') 编码中… ' + MP3.cur);
+    try {
+      let last = 0;
+      const r = await mp3ConvertOne(t, (p) => {
+        const now = Math.round(p * 100);
+        if (now - last >= 10 || now >= 100) {
+          last = now;
+          mp3SetProgress('(' + (i + 1) + '/' + list.length + ') ' + now + '% · ' + MP3.cur);
+        }
+      });
+      await mp3Ingest(r.dir);
+      MP3.made[S.tracks.indexOf(t)] = 1;
+      okCount++;
+    } catch (e) {
+      if (String((e && e.message) || e) === '已取消') break;
+      MP3.fail++;
+    }
+    MP3.done = i + 1;
+  }
+  const used = Math.round((Date.now() - t0) / 1000);
+  const tail = MP3.cancel ? '已取消。' : '完成。';
+  mp3SetProgress(tail + ' 成功 ' + okCount + '，失败 ' + MP3.fail + '，用时 ' + used + ' 秒');
+  toast('批量转换' + tail + ' 成功 ' + okCount + '，失败 ' + MP3.fail);
+  MP3.busy = false;
+  $('btn-convert-all').disabled = false;
+  $('mp3-cancel').textContent = '关闭';
+  renderMp3List($('mp3-search') ? $('mp3-search').value : '');
+}
+
+// 面板事件（用委托，列表重建也不用重绑）
+document.addEventListener('click', (e) => {
+  const row = e.target.closest ? e.target.closest('.mp3-row') : null;
+  if (row && e.target.classList && e.target.classList.contains('mp3-row-act') && !e.target.disabled) {
+    const idx = Number(row.dataset.idx);
+    if (!Number.isNaN(idx)) mp3ConvertSingle(idx);
+  }
+});
+(() => {
+  const s = $('mp3-search');
+  if (s) s.addEventListener('input', () => renderMp3List(s.value));
+  const all = $('btn-convert-all');
+  if (all) all.addEventListener('click', mp3ConvertAll);
+  const cancel = $('mp3-cancel');
+  if (cancel) cancel.addEventListener('click', () => {
+    if (MP3.busy) { MP3.cancel = true; mp3SetProgress('正在收尾，马上就停…'); }
+    else $('convert-modal').hidden = true;
+  });
+  const closeBtn = document.querySelector('#convert-modal .modal-close');
+  if (closeBtn) closeBtn.addEventListener('click', () => {
+    if (MP3.busy) { MP3.cancel = true; return; }
+    $('convert-modal').hidden = true;
+  });
+  const mask = document.querySelector('#convert-modal .modal-mask');
+  if (mask) mask.addEventListener('click', () => {
+    if (MP3.busy) { MP3.cancel = true; return; }
+    $('convert-modal').hidden = true;
+  });
+})();
+
+// 兼容老入口（长按菜单以前那个「转换为 MP3」）：打开面板而不是直接转
+function convertTrackToMp3(idx) {
+  const t = S.tracks[idx];
+  openMp3Panel();
+  if (t && $('mp3-search')) {
+    $('mp3-search').value = t.title || '';
+    renderMp3List($('mp3-search').value);
   }
 }
 
