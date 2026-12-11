@@ -2615,14 +2615,18 @@
     if (!document.getElementById('pf-immo-ctl')) {
       const box = document.createElement('div');
       box.id = 'pf-immo-ctl';
+      // 1.0.37：末尾加了「译」。随机键是绝对定位抽出流的，所以真正占位的是
+      // 上一首 / 播放 / 下一首 / 译 四颗 —— 左边补一个等宽隐形占位，播放键才还是中线。
       box.innerHTML =
+        '<span class="pf-immo-btn pf-immo-spacer" aria-hidden="true"></span>' +
         '<button class="pf-immo-btn" id="pf-immo-shuffle" title="随机播放">' + IMMO_ICON.shuffle + '</button>' +
         '<button class="pf-immo-btn" id="pf-immo-prev" title="上一首">' + IMMO_ICON.prev + '</button>' +
         '<button class="pf-immo-btn pf-immo-play" id="pf-immo-play" title="播放/暂停">' +
           '<span class="i-play">' + IMMO_ICON.play + '</span>' +
           '<span class="i-pause">' + IMMO_ICON.pause + '</span>' +
         '</button>' +
-        '<button class="pf-immo-btn" id="pf-immo-next" title="下一首">' + IMMO_ICON.next + '</button>';
+        '<button class="pf-immo-btn" id="pf-immo-next" title="下一首">' + IMMO_ICON.next + '</button>' +
+        '<button class="pf-immo-btn pf-immo-trans" id="pf-immo-trans" title="显示翻译" aria-pressed="false">译</button>';
       col.appendChild(box);
 
       // 点击一律 stopPropagation：不拦的话会冒到 #player-full 上触发 pfWake，
@@ -2642,6 +2646,20 @@
       forward('pf-immo-prev', 'pf-prev');
       forward('pf-immo-play', 'pf-play');
       forward('pf-immo-next', 'pf-next');
+
+      // 「译」：直接调 app.js 暴露的 togglePFTrans，两颗译键共用同一份状态和渲染逻辑
+      const trBtn = box.querySelector('#pf-immo-trans');
+      if (trBtn) {
+        trBtn.addEventListener('click', function (e) {
+          e.stopPropagation();
+          try { if (typeof window.togglePFTrans === 'function') window.togglePFTrans(); } catch (err) {}
+        });
+        ['pointerdown', 'mousedown', 'touchstart', 'touchend', 'mousemove'].forEach(function (ev) {
+          trBtn.addEventListener(ev, function (e) { e.stopPropagation(); }, { passive: true });
+        });
+        // 节点是后插进来的，应用启动时那次 sync 没赶上，这里补一次状态
+        try { if (typeof window.syncPFTransBtns === 'function') window.syncPFTransBtns(); } catch (err) {}
+      }
 
       // 随机：不是无脑切到 shuffle，而是「开/关」——
       // 已经是随机就切回列表循环，不是就一路 cycleMode 到随机。

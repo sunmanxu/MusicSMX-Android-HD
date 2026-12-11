@@ -1406,11 +1406,6 @@
 
     <!-- 右侧：歌词 -->
     <div class="pf-lyrics-wrap">
-      <!-- 1.0.37：原文 / 翻译 / 逐字 三个开关全部撤掉。
-           默认就是「原文 + 逐字」，翻译是可选叠加，所以只留一个小的「译」开关 -->
-      <div class="pf-lyrics-toolbar">
-        <button class="pf-lyrics-trans" id="pf-trans-toggle" title="显示翻译" aria-pressed="false">译</button>
-      </div>
       <div class="pf-lyrics" id="pf-lyrics">
         <div class="pf-lyric-empty">暂无歌词</div>
       </div>
@@ -1433,6 +1428,9 @@
          左右重新各 2 个，并且不用再补隐形占位。加按钮请成对加。 -->
     <div class="pf-controls">
       <div class="pf-center">
+        <!-- 隐形占位：右边多了一颗「译」，左边补一个等宽的，播放键才还在窗口正中。
+             宽度跟 .pf-ctl 走，换尺寸/换屏幕都不用改。 -->
+        <span class="pf-ctl mb-center-spacer" aria-hidden="true"></span>
         <button class="pf-ctl" id="pf-mode" title="播放模式"></button>
         <button class="pf-ctl" id="pf-prev" title="上一首">
           <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor">
@@ -1455,6 +1453,9 @@
         <button class="pf-ctl pf-playlist-btn" id="pf-playlist" title="添加到歌单">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>
         </button>
+        <!-- 翻译开关：贴在「添加到歌单」右边。点开是每句原文下方挂一行小字译文，
+             不是并排两栏。沉浸态里还有一颗同样的（pf-immo-trans），两处同源。 -->
+        <button class="pf-ctl pf-trans-ctl" id="pf-trans-toggle" title="显示翻译" aria-pressed="false">译</button>
         <button class="pf-ctl" id="pf-eq" title="均衡器 / 音频曲线">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
             <path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3"/>

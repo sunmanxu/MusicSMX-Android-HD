@@ -6023,10 +6023,8 @@ function pfSleep() {
   if (!el || !pf.open) return;
   el.classList.add('idle');
   document.body.classList.add('pf-idle');
-  // 1.0.35：静置 5 秒不只是"淡出操作层"，而是直接切成左下角那颗按钮的沉浸全屏
-  // —— 封面拉大、歌词区撑满、连系统状态栏一起收起。两套效果共用 bridge 里的 pf-immo，
-  // 这里只负责按时间叫醒/收回，具体怎么藏怎么放大都在 android.css 的 pf-immo 里。
-  try { if (window.__mbImmersive) window.__mbImmersive.enter(); } catch (e) {}
+  // 1.0.37：静置不再自动切沉浸。用户要的是「别自己跳进沉浸」，进出全交给左下角那颗
+  // 全屏键（bridge 的 #mb-pf-fs → setImmersive）。这里只留操作层淡出。
 }
 
 function pfWake() {
@@ -6042,8 +6040,8 @@ function pfWake() {
   if (!guarded) {
     el.classList.remove('idle');
     document.body.classList.remove('pf-idle');
-    // 自动进的全屏，一碰就收回来
-    try { if (window.__mbImmersive) window.__mbImmersive.leave(); } catch (e) {}
+    // 1.0.37：唤醒不再顺带退出沉浸 —— 沉浸态改成完全手动（左下角全屏键 / 点歌词空白处），
+    // 碰一下屏幕就退回普通态的话，手动进去就留不住。
   }
   clearTimeout(pfIdleTimer);
   pfIdleTimer = setTimeout(pfSleep, PF_IDLE_MS);
@@ -6500,14 +6498,11 @@ function renderPFLyrics(lines) {
   // 过滤掉整首歌都没有内容的翻译/音译列，避免出现一整列空白；列序固定为 原文 → 翻译
   const validModes = pfVisibleModesFor(lines).slice()
     .sort((a, b) => (PF_MODE_ORDER[a] ?? 99) - (PF_MODE_ORDER[b] ?? 99));
-  // 行距跟着「实际列数」走：选中的模式因为没有内容被过滤掉时，间距必须保持单列的样子
-  applyLyricSpacing(validModes.length);
-
-  if (validModes.length <= 1) {
-    renderPFLyricsSingle(container, lines, validModes[0] || 'orig');
-  } else {
-    renderPFLyricsColumns(container, lines, validModes);
-  }
+  // 1.0.37：翻译不再是「并排第二列」，而是每句原文下方挂一行小字。
+  // 所以渲染永远走单列，翻译只决定每一行要不要多带一个 .pf-lyric-trans 节点。
+  const showTrans = validModes.indexOf('trans') >= 0;
+  applyLyricSpacing(1);
+  renderPFLyricsSingle(container, lines, 'orig', showTrans);
 
   pf.lyrics = lines;
   pf.activeIdx = -1;
@@ -6521,12 +6516,15 @@ function renderPFLyrics(lines) {
 }
 
 // 单列歌词（行数/模式不变时只更新文本，不重建 DOM）
-function renderPFLyricsSingle(container, lines, mode) {
+// showTrans=true 时每行原文下面多挂一行小字译文（1.0.37 起翻译不再用并排第二列）
+function renderPFLyricsSingle(container, lines, mode, showTrans) {
   container.classList.remove('multi-col');
   container.style.removeProperty('--lyric-cols');
+  const tlOf = (line) => (showTrans && line && line.ttext ? String(line.ttext).trim() : '');
+  const key = 'single:' + mode + (showTrans ? ':trans' : '');
   const existing = container.querySelectorAll('.pf-lyric-line');
   const canReuse = existing.length === lines.length
-    && container.dataset.renderKey === 'single:' + mode;
+    && container.dataset.renderKey === key;
   if (canReuse) {
     for (let i = 0; i < lines.length; i++) {
       const div = existing[i];
@@ -6539,6 +6537,19 @@ function renderPFLyricsSingle(container, lines, mode) {
         div.appendChild(span);
       }
       setLyricText(span, mode, lines[i]);
+      // 译文节点固定在原文之后：文本变了就地改，别整行重建
+      let tl = div.querySelector('.pf-lyric-trans');
+      const tx = tlOf(lines[i]);
+      if (tx) {
+        if (!tl) {
+          tl = document.createElement('div');
+          tl.className = 'pf-lyric-trans';
+          div.appendChild(tl);
+        }
+        if (tl.textContent !== tx) tl.textContent = tx;
+      } else if (tl) {
+        tl.remove();
+      }
     }
     return;
   }
@@ -6549,6 +6560,13 @@ function renderPFLyricsSingle(container, lines, mode) {
     div.dataset.mode = mode;
     div.dataset.t = line.time;
     div.appendChild(pfMakeLyricText(mode, line));
+    const tx = tlOf(line);
+    if (tx) {
+      const tl = document.createElement('div');
+      tl.className = 'pf-lyric-trans';
+      tl.textContent = tx;
+      div.appendChild(tl);
+    }
     div.addEventListener('click', function () {
       if (immoTapShouldSkipSeek()) return;
       pfSeekTo(parseFloat(this.dataset.t));
@@ -6557,7 +6575,7 @@ function renderPFLyricsSingle(container, lines, mode) {
   });
   container.innerHTML = '';
   container.appendChild(frag);
-  container.dataset.renderKey = 'single:' + mode;
+  container.dataset.renderKey = key;
   fadeRebuild(container); // 切歌重建后淡入，别断崖式跳出
 }
 
@@ -6626,15 +6644,17 @@ function renderPFLyricsColumns(container, lines, modes) {
   fadeRebuild(container); // 切歌重建后淡入，别断崖式跳出
 }
 
-// 更新「译」按钮的状态（整首没有翻译时置灰 + 加斜线）
+// 更新两颗「译」键的状态（普通态控制栏一颗、沉浸态一颗；整首没有翻译时置灰）
 function updatePFLyricModeButtons(lines) {
-  const btn = $('pf-trans-toggle');
-  if (!btn) return;
-  const hasTrans = lines.some(line => line.ttext && line.ttext.trim());
-  btn.classList.toggle('no-lyrics', !hasTrans);
-  btn.title = hasTrans
-    ? (pf.lyricModes.includes('trans') ? '隐藏翻译' : '显示翻译')
-    : '本首暂无翻译歌词';
+  const hasTrans = (lines || []).some(line => line.ttext && line.ttext.trim());
+  ['pf-trans-toggle', 'pf-immo-trans'].forEach(id => {
+    const btn = $(id);
+    if (!btn) return;
+    btn.classList.toggle('no-lyrics', !hasTrans);
+    btn.title = hasTrans
+      ? (pf.lyricModes.includes('trans') ? '隐藏翻译' : '显示翻译')
+      : '本首暂无翻译歌词';
+  });
 }
 
 // ---------- 可见列数：整首空白的列不算列 ----------
@@ -6662,17 +6682,36 @@ function applyLyricSpacing(cols) {
   document.documentElement.style.setProperty('--lyric-spacing', pfSpacingFor(cols));
 }
 
-// 同步「译」按钮的选中态 + 行间距变量
+// 同步两颗「译」键（普通态 + 沉浸态）的选中态 + 行间距变量
 function syncPFLyricModeButtons() {
-  const btn = $('pf-trans-toggle');
-  if (btn) {
-    const on = pf.lyricModes.includes('trans');
+  const on = pf.lyricModes.includes('trans');
+  ['pf-trans-toggle', 'pf-immo-trans'].forEach(id => {
+    const btn = $(id);
+    if (!btn) return;
     btn.classList.toggle('active', on);
+    btn.classList.toggle('on', on);
     btn.setAttribute('aria-pressed', on ? 'true' : 'false');
     btn.title = on ? '隐藏翻译' : '显示翻译';
-  }
-  applyLyricSpacing(pfVisibleModes().length);
+  });
+  // 翻译走行内小字，不改变列数，行距永远按单列算
+  applyLyricSpacing(1);
 }
+
+// 翻译开关：两颗按钮（控制栏 / 沉浸态）共用这一个入口。
+// bridge 里沉浸态那颗按钮直接调 window.togglePFTrans()。
+function togglePFTrans() {
+  const on = pf.lyricModes.includes('trans');
+  // 本首这一列没有内容：只给提示，不加入选择、更不动布局
+  if (!on && !pfHasModeContent('trans')) { toast('本首暂无翻译歌词'); return; }
+  pf.lyricModes = on ? ['orig'] : ['orig', 'trans'];
+  syncPFLyricModeButtons();
+  saveConfig();  // 记住这次选择，下次启动沿用
+  if (pf.lyrics && pf.lyrics.length > 0) {
+    renderPFLyrics(pf.lyrics);
+  }
+}
+window.togglePFTrans = togglePFTrans;
+window.syncPFTransBtns = syncPFLyricModeButtons;
 
 // 取当前高亮行对应的 DOM（单列是行本身，多列是一整行 row）
 function pfActiveRowEl() {
@@ -6774,21 +6813,12 @@ function pfFilterAndClose(field, value) {
   else { pushNav(); S.filterField = field; S.filterValue = value; renderList(); toast('已筛选' + (field === 'artist' ? '歌手：' : '专辑：') + value); }
 }
 
-// 「译」开关：默认只显示原文，点一下叠加翻译列，再点一下收回
+// 控制栏那颗「译」键（在「添加到歌单」右边）：点一下每句原文下方挂出译文，再点收回
 const pfTransBtn = $('pf-trans-toggle');
 if (pfTransBtn) {
   pfTransBtn.addEventListener('click', (e) => {
     e.stopPropagation();
-    const on = pf.lyricModes.includes('trans');
-    // 本首这一列没有内容：只给提示，不加入选择、更不动布局
-    if (!on && !pfHasModeContent('trans')) { toast('本首暂无翻译歌词'); return; }
-    pf.lyricModes = on ? ['orig'] : ['orig', 'trans'];
-    syncPFLyricModeButtons();
-    saveConfig();  // 记住这次选择，下次启动沿用
-    // 重新渲染歌词（渲染完成后会自动定位回当前播放行）
-    if (pf.lyrics && pf.lyrics.length > 0) {
-      renderPFLyrics(pf.lyrics);
-    }
+    togglePFTrans();
   });
 }
 

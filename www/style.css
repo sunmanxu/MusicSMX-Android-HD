@@ -2841,39 +2841,37 @@ body.dragging #content::after {
   letter-spacing: -0.02em;
   color: rgba(255, 255, 255, 0.66);
 }
-/* 1.0.37：原文 / 翻译 / 逐字 三个开关收成一个「译」小键。
-   默认只显示原文（+逐字点亮），翻译按需叠加，小方键不抢歌词的视觉重量。 */
-.pf-lyrics-trans {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 30px;
-  height: 26px;
-  padding: 0 8px;
-  background: rgba(255,255,255,0.08);
-  border: 1px solid transparent;
-  border-radius: 7px;
-  color: rgba(255,255,255,0.62);
-  font-size: clamp(12px, 1.1vh, 15px);
+/* 1.0.37：翻译开关挪到底部控制栏「添加到歌单」的右边。
+   按钮本体沿用 .pf-ctl（圆形可点区不缩），只是把图标换成「译」字，
+   平时空底细边框、开着时点亮成主题橙。 */
+.pf-ctl.pf-trans-ctl {
+  font-size: clamp(13px, 1.6vh, 19px);
   font-weight: 600;
   line-height: 1;
-  cursor: pointer;
-  transition: all 0.15s;
+  letter-spacing: 0.02em;
+  color: rgba(255,255,255,0.7);
+  border: 1px solid rgba(255,255,255,0.18);
+  background: transparent;
 }
-.pf-lyrics-trans:hover {
-  color: rgba(255,255,255,0.9);
-  background: rgba(255,255,255,0.16);
-}
-.pf-lyrics-trans.active {
+.pf-ctl.pf-trans-ctl:hover {
   color: #fff;
-  background: color-mix(in srgb, var(--accent) 30%, transparent);
-  border-color: color-mix(in srgb, var(--accent) 60%, transparent);
+  border-color: rgba(255,255,255,0.36);
+  background: rgba(255,255,255,0.1);
 }
-/* 本首没有翻译：只把按钮压暗，不再画红斜线（斜线压在字上像渲染坏了，
-   点击时会有「本首暂无翻译歌词」的提示说明原因） */
-.pf-lyrics-trans.no-lyrics {
-  opacity: 0.6;
-  color: rgba(255,255,255,0.4);
+.pf-ctl.pf-trans-ctl.active {
+  color: #fff;
+  border-color: color-mix(in srgb, var(--accent) 72%, transparent);
+  background: color-mix(in srgb, var(--accent) 30%, transparent);
+}
+/* 本首没有翻译：压暗提示，点了会 toast 说明原因 */
+.pf-ctl.pf-trans-ctl.no-lyrics {
+  opacity: 0.42;
+}
+
+/* 控制栏的隐形配重：右边多了一颗「译」，左边补一个等宽的，播放键仍落在正中 */
+.mb-center-spacer {
+  visibility: hidden;
+  pointer-events: none;
 }
 .pf-lyrics {
   flex: 1;
@@ -2990,6 +2988,8 @@ body.dragging #content::after {
   display: flex;
   align-items: center;
   justify-content: center;
+  /* 1.0.37：翻译改成行内小字后，一行里可能有「原文 + 译文」两个块，必须竖着排 */
+  flex-direction: column;
   transform-origin: center center;
 }
 .pf-lyric-line:hover { color: rgba(255,255,255,0.7); }
@@ -2999,6 +2999,26 @@ body.dragging #content::after {
   text-shadow: 0 0 1px currentColor, 0 2px 20px rgba(255,255,255,0.55);
 }
 .pf-lyric-line.active .pf-lyric-text { transform: scale(1.1); }
+
+/* 1.0.37：翻译不再是并排的第二列，而是每句原文下面挂一行小字。
+   字号跟原文字号走（0.7em），不参与逐字填充、不参与激活放大、不吃 text-shadow。 */
+.pf-lyric-line .pf-lyric-trans {
+  display: block;
+  max-width: 100%;
+  margin-top: 0.16em;
+  font-size: 0.7em;
+  line-height: 1.4;
+  font-weight: 400;
+  color: rgba(255,255,255,0.46);
+  text-shadow: none;
+  transform: none;
+  transition: color 0.3s ease;
+}
+.pf-lyric-line:hover .pf-lyric-trans { color: rgba(255,255,255,0.62); }
+.pf-lyric-line.active .pf-lyric-trans {
+  color: rgba(255,255,255,0.84);
+  text-shadow: none;
+}
 
 /* ---------- 逐字歌词（卡拉OK填充） ----------
    逐字数据来自酷狗 KRC / 网易云 YRC。

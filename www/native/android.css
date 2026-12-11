@@ -1621,6 +1621,31 @@ textarea {
 #pf-immo-ctl .i-pause { display: none; }
 #player-full.playing #pf-immo-ctl .i-play { display: none; }
 #player-full.playing #pf-immo-ctl .i-pause { display: flex; }
+
+/* 1.0.37 沉浸态「译」键：跟另外几颗同尺寸圆形，里面是「译」字而不是图标。
+   点一下就切翻译，跟控制栏那颗共用同一份状态。 */
+.pf-immo-btn.pf-immo-trans {
+  font-size: clamp(13px, 1.9vh, 19px);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: rgba(255, 255, 255, 0.82);
+}
+.pf-immo-btn.pf-immo-trans.active {
+  color: #fff;
+  border-color: color-mix(in srgb, var(--accent) 70%, transparent);
+  background: color-mix(in srgb, var(--accent) 32%, transparent);
+}
+.pf-immo-btn.pf-immo-trans.no-lyrics {
+  opacity: 0.4;
+}
+/* 沉浸态左补位的隐形占位：右边多了一颗「译」，播放键才还压在封面中线上。
+   必须压过上面那条 `#pf-immo-ctl > * { pointer-events: auto }`，否则它会挡住点击。 */
+#player-full.pf-immo #pf-immo-ctl > .pf-immo-spacer {
+  visibility: hidden;
+  pointer-events: none !important;
+  border-color: transparent;
+  background: transparent;
+}
 /* 随机开着的时候只点亮颜色，不加底圈 —— 这颗键的存在感比另外三颗低一档 */
 .pf-immo-btn#pf-immo-shuffle.on {
   color: #7ad0ff;
